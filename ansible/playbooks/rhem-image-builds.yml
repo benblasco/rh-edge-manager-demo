@@ -312,6 +312,9 @@
     - name: Apply ImagePromotion to Software Catalog via API
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../tasks/rhem_flightctl_render_and_apply.yml"
+        apply:
+          tags:
+            - promotion
       vars:
         rhem_flightctl_apply_template: "{{ playbook_dir }}/../templates/imagebuilds/imagepromotion.yaml.j2"
       when: rhem_imagebuild_apply_promotion | bool
@@ -320,6 +323,9 @@
     - name: Wait for ImagePromotion completion
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../tasks/rhem_flightctl_wait_imagepromotion.yml"
+        apply:
+          tags:
+            - promotion
       when:
         - rhem_imagebuild_apply_promotion | bool
         - rhem_imagepromotion_wait_complete | bool

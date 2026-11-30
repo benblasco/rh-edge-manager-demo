@@ -139,3 +139,9 @@ flowchart TD
   S5a --> Fleet
   S4b --> Fleet
 ```
+
+## Build a VM for test fleet 1
+
+```bash
+ansible-playbook libvirt-createvm.yml   -e hypervisor_host=nuc.lan   -e "vm_host_network=vm-network-routed"   -e distribution_version=testbuild1-v2-disk -e vm_hostname=testbuild1-v2-disk -e vm_start=yes
+```
