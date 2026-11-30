@@ -21,6 +21,7 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `playbooks/rhem-image-builds.yml` | Worker on host; OCI repos, ImageBuild, ImagePromotion via `flightctl.core` on localhost |
 | `playbooks/rhem-image-builds-advanced.yml` | Advanced bootc image on host; `CatalogItem` via API on localhost |
 | `playbooks/rhem-catalog-grafana-demo.yml` | Grafana quadlet `CatalogItem` → `default` catalog ([README.catalog-quadlet.md](../README.catalog-quadlet.md)) |
+| `playbooks/rhem-catalog-excalidraw-demo.yml` | Excalidraw quadlet `CatalogItem` → `default` catalog ([README.catalog-quadlet.md](../README.catalog-quadlet.md)) |
 | `playbooks/rhem-fleet-grafana-demo.yml` | Grafana quadlet `Fleet` (inline app; catalog item demo-only — [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035)) |
 | `tasks/rhem_flightctl_render_and_apply.yml` | Shared: Jinja → `flightctl_resource` / `flightctl_image_builder` (no `flightctl apply`) |
 | `tasks/rhem_flightctl_apply_fleet_rest.yml` | Fleet-only: REST apply (workaround `flightctl.core` Fleet pydantic validation) |
@@ -38,6 +39,7 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `inventory/group_vars/rhem_servers/rhem_advanced_imagebuilds.yml` | Advanced build variables (non-secret; uses registry vars from `rhem_imagebuilds.yml`) |
 | `inventory/group_vars/rhem_servers/rhem_flightctl_connection.yml` | Shared `flightctl.core` API host, TLS, username (password in vault) |
 | `inventory/group_vars/rhem_servers/rhem_catalog_grafana.yml` | Grafana catalog apply toggles and item name |
+| `inventory/group_vars/rhem_servers/rhem_catalog_excalidraw.yml` | Excalidraw catalog apply toggles and item name |
 | `inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml` | Grafana fleet name, catalog references, optional Git MOTD `gitRef` |
 | `templates/repositories/rh-edge-manager-demo-git.yaml.j2` | Public Git `Repository` for fleet host configs |
 
@@ -241,6 +243,21 @@ On the RHEM host (optional CLI checks):
 
 ```bash
 flightctl get catalogitem grafana-demo --catalog default
+```
+
+## Software Catalog: Excalidraw quadlet
+
+Same prerequisites and connection settings as Grafana. Manifest: [`catalog/applications/excalidraw-demo/catalogitem.yaml`](../catalog/applications/excalidraw-demo/catalogitem.yaml).
+
+```bash
+ansible-playbook playbooks/rhem-catalog-excalidraw-demo.yml --ask-vault-pass
+```
+
+Tags match `rhem-catalog-grafana-demo.yml` (`catalog`, `verify`). Set `rhem_catalog_excalidraw_enabled: false` in `rhem_catalog_excalidraw.yml` to skip.
+
+```bash
+ansible-playbook playbooks/rhem-catalog-excalidraw-demo.yml --tags verify --ask-vault-pass
+flightctl get catalogitem excalidraw-demo --catalog default
 ```
 
 ## Advanced image builds

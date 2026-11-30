@@ -128,3 +128,88 @@ getenforce
 - **`latest` tag**: fine for a home lab; pin a tag or digest for reproducibility.
 - **Grafana login**: default UI credentials are `admin` / `admin` (change on first login).
 - **Related docs in this repo**: [README.fleets-basic.md](README.fleets-basic.md), [ansible/README.md](ansible/README.md) (API playbooks), [README.image-builds-advanced.md](README.image-builds-advanced.md), [README.scratchpad.md](README.scratchpad.md).
+
+---
+
+## Excalidraw demo (quadlet)
+
+Register a second **application** catalog item for upstream Excalidraw, matching this manual Podman run (container listens on port 80; publish on host **5000**):
+
+```bash
+podman run -d --rm --name excalidraw-demo -p 5000:80 docker.io/excalidraw/excalidraw:latest
+```
+
+Catalog registration only (no fleet in this repo yet). Same quadlet vs container notes as Grafana above; assign via fleet/device `ports` when you deploy (for example `"5000:80"`).
+
+### Manifest in this repo
+
+[`catalog/applications/excalidraw-demo/catalogitem.yaml`](catalog/applications/excalidraw-demo/catalogitem.yaml) defines:
+
+- Catalog item name: `excalidraw-demo` in catalog `default`
+- Version `1.0.0` on channel `testing`, OCI tag `latest`
+- Artifact `docker.io/excalidraw/excalidraw`
+- `defaults.config.runAs: root`
+
+### Publish Excalidraw to the Software Catalog
+
+#### Ansible (recommended)
+
+```bash
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+python3 -m pip install -r requirements-controller.txt
+ansible-playbook playbooks/rhem-catalog-excalidraw-demo.yml --ask-vault-pass
+```
+
+Variables: `inventory/group_vars/rhem_servers/rhem_catalog_excalidraw.yml`. Set `rhem_catalog_excalidraw_enabled: false` to skip.
+
+#### Manual (`flightctl` on the RHEM host)
+
+```bash
+flightctl get catalog/default
+flightctl apply -f catalog/applications/excalidraw-demo/catalogitem.yaml
+flightctl get catalogitem excalidraw-demo --catalog default
+flightctl get catalogitems --catalog default
+```
+
+Confirm in the Flight Control UI under **Software Catalog** → **Excalidraw demo (quadlet)**.
+
+#### Verification
+
+Controller:
+
+```bash
+cd ansible
+ansible-playbook playbooks/rhem-catalog-excalidraw-demo.yml --tags verify --ask-vault-pass
+```
+
+RHEM gateway host (optional CLI):
+
+```bash
+flightctl get catalogitem excalidraw-demo --catalog default -o yaml
+getenforce
+```
+
+### Fleet reference (manual)
+
+When you add Excalidraw to a fleet, use `appType: quadlet` and host port 5000:
+
+```yaml
+spec:
+  template:
+    spec:
+      applications:
+        - name: excalidraw-demo
+          appType: quadlet
+          catalogItemRef:
+            catalog: default
+            item: excalidraw-demo
+            version: "1.0.0"
+            channel: testing
+          ports:
+            - "5000:80"
+```
+
+On RHEM 1.4 with [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035), prefer **inline** `.container` in the fleet (as for Grafana) until catalog prefetch on devices is fixed; keep this catalog item for UI/API demos.
+
+Devices need outbound access to pull `docker.io/excalidraw/excalidraw:latest` unless you mirror the image in `artifacts[].uri`.

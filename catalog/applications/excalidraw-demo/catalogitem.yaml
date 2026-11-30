@@ -1,0 +1,22 @@
+apiVersion: flightctl.io/v1alpha1
+kind: CatalogItem
+metadata:
+  name: excalidraw-demo
+  catalog: default
+spec:
+  type: quadlet
+  category: application
+  displayName: Excalidraw demo (quadlet)
+  shortDescription: Upstream Excalidraw via Podman Quadlet on host port 5000
+  artifacts:
+    - type: container
+      uri: docker.io/excalidraw/excalidraw
+  versions:
+    - version: "1.0.0"
+      channels:
+        - testing
+      references:
+        container: latest
+  defaults:
+    config:
+      runAs: root
