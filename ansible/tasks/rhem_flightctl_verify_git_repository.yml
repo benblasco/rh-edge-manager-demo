@@ -1,0 +1,22 @@
+---
+# Confirm Git Repository exists on the control plane (MOTD config prerequisite).
+
+- name: Get Git Repository for fleet MOTD
+  flightctl.core.flightctl_resource_info:
+    kind: Repository
+    name: "{{ rhem_fleet_grafana_git_repository_name }}"
+  register: rhem_flightctl_git_repository_info
+  changed_when: false
+  tags: [verify]
+
+- name: Assert Git Repository is registered
+  ansible.builtin.assert:
+    that:
+      - (rhem_flightctl_git_repository_info.result.data | default([]) | length) >= 1
+      - >-
+        rhem_flightctl_git_repository_info.result.data[0].spec.url
+        == rhem_fleet_grafana_git_repository_url
+    fail_msg: >-
+      Git Repository {{ rhem_fleet_grafana_git_repository_name }} missing or URL mismatch.
+      On the gateway: flightctl get repository/{{ rhem_fleet_grafana_git_repository_name }}
+  tags: [verify]

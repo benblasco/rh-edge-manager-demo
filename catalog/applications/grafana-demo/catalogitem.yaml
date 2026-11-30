@@ -17,6 +17,11 @@ spec:
         - testing
       references:
         container: latest
+    - version: "1.0.1"
+      channels:
+        - testing
+      references:
+        container: latest-distroless-slim
   defaults:
     config:
       runAs: root

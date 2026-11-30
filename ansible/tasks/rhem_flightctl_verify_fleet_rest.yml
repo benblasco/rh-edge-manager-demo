@@ -25,3 +25,30 @@
       - (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([]) | length) >= 1
     fail_msg: Fleet lab template missing expected OS or application catalogItemRef entries.
   tags: [verify]
+
+- name: Assert fleet template has Git MOTD config when enabled
+  ansible.builtin.assert:
+    that:
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.config | default([]))
+        | selectattr('name', 'equalto', rhem_fleet_grafana_git_config_entry_name)
+        | list
+        | length
+        == 1
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.config | default([]))
+        | selectattr('name', 'equalto', rhem_fleet_grafana_git_config_entry_name)
+        | map(attribute='gitRef.repository')
+        | first
+        == rhem_fleet_grafana_git_repository_name
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.config | default([]))
+        | selectattr('name', 'equalto', rhem_fleet_grafana_git_config_entry_name)
+        | map(attribute='gitRef.path')
+        | first
+        == rhem_fleet_grafana_git_config_path
+    fail_msg: >-
+      Fleet template missing gitRef config {{ rhem_fleet_grafana_git_config_entry_name }}
+      (repository {{ rhem_fleet_grafana_git_repository_name }}, path {{ rhem_fleet_grafana_git_config_path }}).
+  when: rhem_fleet_grafana_git_config_enabled | default(false) | bool
+  tags: [verify]

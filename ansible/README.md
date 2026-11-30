@@ -21,7 +21,7 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `playbooks/rhem-image-builds.yml` | Worker on host; OCI repos, ImageBuild, ImagePromotion via `flightctl.core` on localhost |
 | `playbooks/rhem-image-builds-advanced.yml` | Advanced bootc image on host; `CatalogItem` via API on localhost |
 | `playbooks/rhem-catalog-grafana-demo.yml` | Grafana quadlet `CatalogItem` → `default` catalog ([README.catalog-quadlet.md](../README.catalog-quadlet.md)) |
-| `playbooks/rhem-fleet-grafana-demo.yml` | Grafana quadlet `Fleet` referencing catalog item (API on localhost) |
+| `playbooks/rhem-fleet-grafana-demo.yml` | Grafana quadlet `Fleet` (inline app; catalog item demo-only — [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035)) |
 | `tasks/rhem_flightctl_render_and_apply.yml` | Shared: Jinja → `flightctl_resource` / `flightctl_image_builder` (no `flightctl apply`) |
 | `tasks/rhem_flightctl_apply_fleet_rest.yml` | Fleet-only: REST apply (workaround `flightctl.core` Fleet pydantic validation) |
 | `tasks/rhem_flightctl_bearer_oidc_password.yml` | Control-plane OIDC password bearer |
@@ -38,7 +38,8 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `inventory/group_vars/rhem_servers/rhem_advanced_imagebuilds.yml` | Advanced build variables (non-secret; uses registry vars from `rhem_imagebuilds.yml`) |
 | `inventory/group_vars/rhem_servers/rhem_flightctl_connection.yml` | Shared `flightctl.core` API host, TLS, username (password in vault) |
 | `inventory/group_vars/rhem_servers/rhem_catalog_grafana.yml` | Grafana catalog apply toggles and item name |
-| `inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml` | Grafana fleet name and catalog references |
+| `inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml` | Grafana fleet name, catalog references, optional Git MOTD `gitRef` |
+| `templates/repositories/rh-edge-manager-demo-git.yaml.j2` | Public Git `Repository` for fleet host configs |
 
 ## Variables
 
@@ -313,13 +314,15 @@ Manual: [README.fleets-basic.md](../README.fleets-basic.md). After catalog items
 Optional gateway CLI checks (when the RHEM host is available): [README.fleets-basic.md — Optional `flightctl` catalog checks](../README.fleets-basic.md#optional-flightctl-catalog-checks-when-the-gateway-is-available).
 
 ```bash
-ansible-playbook playbooks/rhem-fleet-grafana-demo.yml --ask-vault-pass
+ansible-playbook playbooks/rhem-fleet-grafana-demo.yml --tags repository,fleet --ask-vault-pass
+ansible-playbook playbooks/rhem-fleet-grafana-demo.yml --tags verify --ask-vault-pass
 ```
 
 | Tag | Main steps |
 |-----|------------|
-| `fleet` | Render template, OIDC password grant, POST/PUT `/api/v1/fleets` (`rhem_flightctl_apply_fleet_rest.yml`; not `flightctl_resource`) |
-| `verify` | REST GET fleet + summary (`rhem_flightctl_verify_fleet_rest.yml`) |
+| `repository` / `git-repository` | Render `templates/repositories/rh-edge-manager-demo-git.yaml.j2`, `flightctl_resource` Git `Repository` |
+| `fleet` | Render fleet template (OS + Grafana + optional `config` gitRef), OIDC password grant, POST/PUT `/api/v1/fleets` (`rhem_flightctl_apply_fleet_rest.yml`; not `flightctl_resource`) |
+| `verify` | REST GET fleet (+ git config asserts), `flightctl_resource_info` for Repository when git MOTD enabled (`rhem_flightctl_verify_fleet_rest.yml`, `rhem_flightctl_verify_git_repository.yml`) |
 
 Set `rhem_fleet_grafana_enabled: false` to skip. The fleet can exist with **zero** members until a device is enrolled and labeled `fleet: <rhem_fleet_grafana_selector_label_value>` (enrollment not in this playbook).
 

@@ -10,11 +10,22 @@ rhem_fleet_grafana_os_catalog_name: default
 rhem_fleet_grafana_os_item_name: testbuild1
 rhem_fleet_grafana_os_item_version: "1.0.0"
 
+# Fleet Grafana: inline quadlet in fleets/lab-testbuild1-grafana.yaml (catalog item demo-only; catalogItemRef prefetch: EDM-7035).
+# https://redhat.atlassian.net/browse/EDM-7035
+rhem_fleet_grafana_app_deploy_via_catalog_ref: false
 rhem_fleet_grafana_app_name: grafana-demo
 rhem_fleet_grafana_app_catalog_name: default
 rhem_fleet_grafana_app_item_name: grafana-demo
-rhem_fleet_grafana_app_item_version: "1.0.0"
+rhem_fleet_grafana_app_item_version: "1.0.1"
 rhem_fleet_grafana_app_channel: testing
 rhem_fleet_grafana_container_image: docker.io/grafana/grafana:latest
 rhem_fleet_grafana_publish_ports:
   - "3000:3000"
+
+# Git-sourced /etc/motd (fleet-host-configs/lab-testbuild1-grafana/etc/motd on main).
+rhem_fleet_grafana_git_config_enabled: true
+rhem_fleet_grafana_git_repository_name: rh-edge-manager-demo-git
+rhem_fleet_grafana_git_repository_url: https://github.com/benblasco/rh-edge-manager-demo.git
+rhem_fleet_grafana_git_target_revision: main
+rhem_fleet_grafana_git_config_path: fleet-host-configs/lab-testbuild1-grafana
+rhem_fleet_grafana_git_config_entry_name: lab-testbuild1-grafana-motd

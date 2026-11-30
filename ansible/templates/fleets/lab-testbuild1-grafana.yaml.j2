@@ -27,3 +27,11 @@ spec:
 {% for port in rhem_fleet_grafana_publish_ports %}
             - "{{ port }}"
 {% endfor %}
+{% if rhem_fleet_grafana_git_config_enabled | bool %}
+      config:
+        - name: {{ rhem_fleet_grafana_git_config_entry_name }}
+          gitRef:
+            repository: {{ rhem_fleet_grafana_git_repository_name }}
+            targetRevision: {{ rhem_fleet_grafana_git_target_revision }}
+            path: {{ rhem_fleet_grafana_git_config_path }}
+{% endif %}

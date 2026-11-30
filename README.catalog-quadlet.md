@@ -3,10 +3,12 @@
 Register an **application** catalog item with `spec.type: quadlet` so fleets deploy Grafana through Podman Quadlet (systemd) instead of a raw single-container app type. This lab item mirrors the manual demo:
 
 ```bash
-podman run -d --rm --name grafana-demo -p 3000:3000 docker.io/grafana/grafana:latest
+podman run -d --rm --name grafana-demo -p 3000:3000 docker.io/grafana/grafana:latest-distroless-slim
 ```
 
 Catalog registration only. Assigning the item to a fleet or device is a separate step — see [README.fleets-basic.md](README.fleets-basic.md) for the combined `testbuild1` + Grafana fleet (you can apply that fleet with **zero** matching devices; membership fills in after enrollment and labels).
+
+**Fleet `catalogItemRef`:** On `flightctl-agent` 1.4.1, rolling out this quadlet item via `catalogItemRef` fails during device prefetch ([EDM-7035](https://redhat.atlassian.net/browse/EDM-7035)). This lab fleet uses **inline** `.container` instead; the catalog item remains for UI/API demos. Prior fleet template: [`fleets/backup/`](fleets/backup/).
 
 ## Quadlet vs container catalog type
 
@@ -79,7 +81,7 @@ flightctl get catalogitem grafana-demo --catalog default -o yaml
 
 ## Fleet (OS + Grafana)
 
-Full procedure (Phase A without a device, Phase B when you enroll one): **[README.fleets-basic.md](README.fleets-basic.md)**. Canonical manifest: [`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml).
+Full procedure (Phase A without a device, Phase B when you enroll one): **[README.fleets-basic.md](README.fleets-basic.md)**. Canonical manifest: [`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml) (**inline** quadlet; prior **catalogItemRef** layout in [`fleets/backup/`](fleets/backup/)).
 
 After **`testbuild1`** and **`grafana-demo`** exist in the catalog, apply the fleet from the Ansible controller (no `flightctl apply` on the gateway):
 
@@ -110,9 +112,9 @@ spec:
             - "3000:3000"
 ```
 
-On this lab gateway (RHEM 1.4), do **not** combine `catalogItemRef` with quadlet `inline` in the same application block — the API returns a schema `oneOf` error. Use `catalogItemRef` + `ports` only; RHEM renders the workload from the catalog item (`docker.io/grafana/grafana` via `grafana-demo` @ `1.0.0`). If you deploy without a catalog reference, use `image` + `inline` instead (not both `catalogItemRef` and `inline`).
+On this lab gateway (RHEM 1.4), do **not** combine `catalogItemRef` with quadlet `inline` in the same application block — the API returns a schema `oneOf` error. Product shape: `catalogItemRef` + `ports` only (blocked on devices by prefetch — [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035)). **This repo fleet:** `inline` only ([`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml)). Alternative without catalog: `image` + `inline` (not both `catalogItemRef` and `inline`).
 
-Devices need outbound access to pull `docker.io/grafana/grafana:latest` unless you change `artifacts[].uri` in the catalog item to a mirror (for example `micro.lan:5000/...`).
+Devices need outbound access to pull `docker.io/grafana/grafana:latest-distroless-slim` unless you change `artifacts[].uri` in the catalog item to a mirror (for example `micro.lan:5000/...`).
 
 **Verification (control plane):**
 

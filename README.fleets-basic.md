@@ -3,7 +3,7 @@
 Define a **Fleet** on the RHEM gateway that targets devices with a label selector and rolls out:
 
 1. **OS** — catalog item `testbuild1` @ `1.0.0` ([simplified image build + promotion](README.image-builds-basic.md)).
-2. **Application** — `grafana-demo` @ `1.0.0` (`spec.type: quadlet`) ([Grafana catalog](README.catalog-quadlet.md)).
+2. **Application** — `grafana-demo` quadlet via **fleet `inline`** (`.container`); Software Catalog item is optional/demo-only ([Grafana catalog](README.catalog-quadlet.md), backup under [`fleets/backup/`](fleets/backup/)). Fleet `catalogItemRef` to this item fails on devices until [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035) is fixed.
 
 You can create and apply the fleet **before any image-mode device exists**. Membership stays empty until a device is enrolled, approved, in **image mode**, and labeled to match `spec.selector.matchLabels`.
 
@@ -14,9 +14,10 @@ You can create and apply the fleet **before any image-mode device exists**. Memb
 | Fleet name | `metadata.name` | `lab-testbuild1-grafana` |
 | Device selector | `spec.selector.matchLabels` | `fleet: lab-testbuild1-grafana` (label on **devices** in Phase B) |
 | OS catalog ref | `spec.template.spec.os.catalogItemRef` | `default` / `testbuild1` / `"1.0.0"` |
-| Application | `spec.template.spec.applications[]` | `grafana-demo`, `appType: quadlet`, `catalogItemRef`, `ports` (no `inline` when using `catalogItemRef` on this gateway) |
+| Application | `spec.template.spec.applications[]` | `grafana-demo`, `appType: quadlet`, `inline` (`.container`), `ports` — restore `catalogItemRef` from [`fleets/backup/`](fleets/backup/) when [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035) is resolved |
+| Git MOTD config | `spec.template.spec.config[].gitRef` | Repository `rh-edge-manager-demo-git`, `targetRevision: main`, `path: fleet-host-configs/lab-testbuild1-grafana` (maps to `/etc/motd` on devices) |
 
-Grafana `ports` live in the fleet template; quadlet unit content comes from the **catalog item** when you use `catalogItemRef`. Do not add `inline` together with `catalogItemRef` — the API rejects it (`oneOf` schema error). See [README.catalog-quadlet.md](README.catalog-quadlet.md).
+Grafana `ports` live in the fleet template; with **inline** (this lab), quadlet content is in the fleet manifest. With `catalogItemRef`, content comes from the catalog item—device rollout is broken until [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035) is fixed (see [`fleets/backup/`](fleets/backup/)). Do not add `inline` together with `catalogItemRef` — the API rejects it (`oneOf` schema error). See [README.catalog-quadlet.md](README.catalog-quadlet.md).
 
 Optional for a home lab: `configProviders`, `spec.resources`, `rolloutPolicy` — defer until you run multiple devices.
 
@@ -112,6 +113,66 @@ The image-build verify tag lists `CatalogItem` resources when promotion is enabl
 
 Repo file: [`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml).
 
+## Optional: Git-sourced MOTD for this fleet
+
+The lab fleet can layer a login banner from **this** GitHub repository so you can change `/etc/motd` by pushing to `main` without editing the fleet YAML again.
+
+### Purpose and layout
+
+RHEM treats `gitRef.path` as a **directory in the repo** whose contents are written relative to the device root (`/`). For this fleet:
+
+| Repo path | On the device |
+| --- | --- |
+| [`fleet-host-configs/lab-testbuild1-grafana/etc/motd`](fleet-host-configs/lab-testbuild1-grafana/etc/motd) | `/etc/motd` |
+
+The fleet template references that directory via `spec.template.spec.config[].gitRef` in [`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml). The gateway registers the HTTPS Git remote as [`repositories/rh-edge-manager-demo-git.yaml`](repositories/rh-edge-manager-demo-git.yaml).
+
+Official reference: [Manage device configuration from a Git repository](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-con_config_git_repo).
+
+### Prerequisites
+
+| Step | Check |
+| --- | --- |
+| MOTD on `main` | File exists at `fleet-host-configs/lab-testbuild1-grafana/etc/motd` and is pushed before devices reconcile |
+| Git `Repository` on RHEM | `repositories/rh-edge-manager-demo-git.yaml` applied; `flightctl get repository/rh-edge-manager-demo-git` shows **`ACCESSIBLE: True`** |
+| Fleet includes `config` | [`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml) has the `lab-testbuild1-grafana-motd` `gitRef` block |
+
+No vault secrets are required (public GitHub URL).
+
+### Apply and verify (gateway)
+
+```bash
+dnf list installed flightctl-cli
+flightctl apply -f repositories/rh-edge-manager-demo-git.yaml
+flightctl get repository/rh-edge-manager-demo-git
+flightctl apply -f fleets/lab-testbuild1-grafana.yaml
+flightctl get fleet lab-testbuild1-grafana -o yaml
+```
+
+If `ACCESSIBLE` is false, fix egress and DNS from the RHEM gateway to `github.com` before enrolling devices.
+
+### Ansible (controller)
+
+From `ansible/`, the fleet playbook can apply the Git `Repository` and the fleet (with `config`) over the API:
+
+```bash
+cd ansible
+ansible-playbook playbooks/rhem-fleet-grafana-demo.yml --tags repository,fleet --ask-vault-pass
+ansible-playbook playbooks/rhem-fleet-grafana-demo.yml --tags verify --ask-vault-pass
+```
+
+Variables and templates: [`ansible/inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml`](ansible/inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml), [`ansible/templates/repositories/rh-edge-manager-demo-git.yaml.j2`](ansible/templates/repositories/rh-edge-manager-demo-git.yaml.j2). Set `rhem_fleet_grafana_git_config_enabled: false` to omit the `config` block from the rendered fleet.
+
+### Phase B rollout checks
+
+When a labeled image-mode device is in the fleet:
+
+| Where | Check |
+| --- | --- |
+| Gateway | `flightctl get devices -l 'fleet=lab-testbuild1-grafana'` — config health in device status |
+| Device | `cat /etc/motd`; `getenforce` (expect **Enforcing**) |
+| Change loop | Edit MOTD in git, push `main`; confirm reconcile without changing fleet YAML |
+
 ## Phase A — Prepare the fleet (no image-mode device)
 
 ### 1. Confirm catalog items
@@ -140,7 +201,7 @@ ansible-playbook playbooks/rhem-fleet-grafana-demo.yml --ask-vault-pass
 
 Variables: [`ansible/inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml`](ansible/inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml). Template: [`ansible/templates/fleets/lab-testbuild1-grafana.yaml.j2`](ansible/templates/fleets/lab-testbuild1-grafana.yaml.j2).
 
-The playbook applies the fleet over **gateway REST** (`tasks/rhem_flightctl_apply_fleet_rest.yml`) because `flightctl.core` **1.7.0** `flightctl_resource` rejects the same quadlet+catalog shape client-side (see comment in that task file). Tags: `fleet` (apply), `verify` (REST read-back).
+The playbook applies the Git `Repository` (when enabled) via `flightctl_resource` and the fleet over **gateway REST** (`tasks/rhem_flightctl_apply_fleet_rest.yml`) because `flightctl.core` **1.7.0** `flightctl_resource` rejects the same quadlet+catalog shape client-side (see comment in that task file). Tags: `repository` or `git-repository` (Git remote), `fleet` (apply), `verify` (REST read-back and Repository info). See [Optional: Git-sourced MOTD for this fleet](#optional-git-sourced-motd-for-this-fleet).
 
 Set `rhem_fleet_grafana_enabled: false` to skip the playbook.
 

@@ -18,13 +18,27 @@ spec:
       applications:
         - name: grafana-demo
           appType: quadlet
-          catalogItemRef:
-            catalog: default
-            item: grafana-demo
-            version: "1.0.0"
-            channel: testing
+          runAs: root
           ports:
             - "3000:3000"
+          inline:
+            - path: grafana-demo.container
+              content: |
+                [Unit]
+                Description=Grafana demo (fleet inline quadlet)
+                After=network-online.target
+                Wants=network-online.target
+
+                [Container]
+                Image=docker.io/grafana/grafana:latest
+                ContainerName=grafana-demo
+                PublishPort=3000:3000
+
+                [Service]
+                Restart=always
+
+                [Install]
+                WantedBy=default.target
       config:
         - name: lab-testbuild1-grafana-motd
           gitRef:
