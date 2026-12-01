@@ -44,7 +44,7 @@ On the **build host** (the RHEM VM is entitled and a practical default):
 - **Podman** 5.0+ and **skopeo** 1.14+ (`dnf list installed podman skopeo`).
 - `podman login registry.redhat.io` (same credentials as in [README.image-builds-basic.md](README.image-builds-basic.md)).
 - Network reachability to `micro.lan:5000` from the build host.
-- **`flightctl-cli`** logged in if you use **early binding** (enrollment cert in the image). See [README.rhem-use.md](README.rhem-use.md).
+- `flightctl-cli` logged in if you use **early binding** (enrollment cert in the image). See [README.rhem-use.md](README.rhem-use.md).
 
 `bootc-image-builder` (QCOW2 and other disk formats) is covered in [Build QCOW2 disk image](#build-qcow2-disk-image). Optional production steps: [Sigstore signing](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/secure-proc_sign_publish_bootc_image_sigstore).
 
@@ -64,16 +64,16 @@ The Containerfile starts from the same RHEL 10 bootc tag as the simplified build
 FROM registry.redhat.io/rhel10/rhel-bootc:1795492183
 
 RUN dnf config-manager --set-enabled edge-manager-1.4-for-rhel-10-x86_64-rpms && \
-    dnf -y install flightctl-agent tmux bash-completion cockpit && \
+    dnf -y install flightctl-agent tmux bash-completion cockpit cloud-init && \
     dnf -y clean all && \
     systemctl enable flightctl-agent.service && \
     systemctl enable cockpit.socket && \
     systemctl mask bootc-fetch-apply-updates.timer
 ```
 
-- **`flightctl-agent`** — required for RHEM-managed devices; masks automatic bootc fetch-apply so RHEM owns OS updates ([build with bootc](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-proc_build_bootc_image)).
-- **`cockpit`** — web UI; `cockpit.socket` is enabled for socket activation.
-- **`tmux`**, **`bash-completion`** — illustrative customizations (replace or extend for your workload).
+- `flightctl-agent` — required for RHEM-managed devices; masks automatic bootc fetch-apply so RHEM owns OS updates ([build with bootc](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-proc_build_bootc_image)).
+- `cockpit` — web UI; `cockpit.socket` is enabled for socket activation.
+- `tmux`, `bash-completion` — illustrative customizations (replace or extend for your workload).
 
 Copy the directory to the build host, or clone this repo on `rhem.hex.blasco.id.au`:
 
@@ -154,7 +154,7 @@ RHEM’s OCI `Repository` resource `micro-lan-built` (from the simplified setup)
 
 ## Build QCOW2 disk image
 
-Convert the **local** bootc container (still in rootful Podman storage after `podman build`) into a QCOW2 with Red Hat’s `bootc-image-builder` container. You do **not** need an Image Builder blueprint; **`config.toml` is optional** in general but **used by default in this lab** to add a console login user on the disk.
+Convert the **local** bootc container (still in rootful Podman storage after `podman build`) into a QCOW2 with Red Hat’s `bootc-image-builder` container. You do **not** need an Image Builder blueprint; `config.toml` **is optional** in general but **used by default in this lab** to add a console login user on the disk.
 
 ### Mandatory configuration
 
@@ -216,7 +216,7 @@ test -f output/qcow2/disk.qcow2
 
 ## After push: Software Catalog (`promotion` tag)
 
-Advanced images are **not** tied to an `ImageBuild`, so you cannot use `ImagePromotion`. Register the pushed OCI reference with a `CatalogItem` instead (same shape as a promoted worker build). Ansible applies the manifest when you run `playbooks/rhem-image-builds-advanced.yml` with tag **`promotion`** (or a full playbook run after `push`).
+Advanced images are **not** tied to an `ImageBuild`, so you cannot use `ImagePromotion`. Register the pushed OCI reference with a `CatalogItem` instead (same shape as a promoted worker build). Ansible applies the manifest when you run `playbooks/rhem-image-builds-advanced.yml` with tag `promotion` (or a full playbook run after `push`).
 
 Create `catalogitem-advancedbuild1.yaml`:
 
@@ -262,7 +262,7 @@ If you already have `micro.lan:5000/testbuild1:latest` from the simplified worke
 ```dockerfile
 FROM micro.lan:5000/testbuild1:latest
 
-RUN dnf -y install tmux bash-completion cockpit && \
+RUN dnf -y install tmux bash-completion cockpit cloud-init && \
     dnf -y clean all && \
     systemctl enable cockpit.socket
 ```

@@ -19,6 +19,7 @@ rhem_advanced_extra_packages:
   - tmux
   - bash-completion
   - cockpit
+  - cloud-init
 
 # Software Catalog (direct CatalogItem — no ImagePromotion without ImageBuild)
 rhem_advanced_catalog_enabled: true

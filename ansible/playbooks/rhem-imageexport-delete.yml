@@ -1,0 +1,29 @@
+---
+# One-off: remove stale ImageExport so rhem-image-builds.yml can recreate QCOW2.
+- name: Delete ImageExport for fresh QCOW2 export
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  become: false
+  collections:
+    - flightctl.core
+  vars_files:
+    - "{{ playbook_dir }}/../inventory/group_vars/rhem_servers/rhem.yml"
+    - "{{ playbook_dir }}/../inventory/group_vars/rhem_servers/rhem_imagebuilds.yml"
+    - "{{ playbook_dir }}/../inventory/group_vars/rhem_servers/rhem_flightctl_connection.yml"
+    - "{{ playbook_dir }}/../inventory/group_vars/rhem_servers/vault.yml"
+  module_defaults:
+    flightctl.core.flightctl_image_builder:
+      flightctl_host: "{{ rhem_flightctl_image_builder_host }}"
+      flightctl_token: "{{ rhem_flightctl_bearer_token }}"
+      flightctl_validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+  tasks:
+    - name: Obtain bearer token for Image Builder API
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../tasks/rhem_flightctl_bearer_from_refresh.yml"
+
+    - name: Remove existing QCOW2 ImageExport
+      flightctl.core.flightctl_image_builder:
+        kind: ImageExport
+        name: "{{ rhem_imageexport_name }}"
+        state: absent

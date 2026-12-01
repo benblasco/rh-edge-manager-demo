@@ -1,0 +1,14 @@
+apiVersion: flightctl.io/v1alpha1
+kind: ImagePromotion
+metadata:
+  name: testbuild1-v2-promotion
+spec:
+  source:
+    imageBuildRef: testbuild1-v2
+    exportFormats:
+      - qcow2
+  target:
+    type: ExistingCatalogItem
+    catalogName: default
+    catalogItemName: testbuild1
+    version: "1.0.1"
