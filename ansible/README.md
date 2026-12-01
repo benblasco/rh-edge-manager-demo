@@ -40,7 +40,7 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `inventory/group_vars/rhem_servers/rhem_flightctl_connection.yml` | Shared `flightctl.core` API host, TLS, username (password in vault) |
 | `inventory/group_vars/rhem_servers/rhem_catalog_grafana.yml` | Grafana catalog apply toggles and item name |
 | `inventory/group_vars/rhem_servers/rhem_catalog_excalidraw.yml` | Excalidraw catalog apply toggles and item name |
-| `inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml` | Grafana fleet name, catalog references, optional Git MOTD `gitRef` |
+| `inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml` | Grafana + Excalidraw fleet names, inline/catalog refs, optional Git MOTD `gitRef` |
 | `templates/repositories/rh-edge-manager-demo-git.yaml.j2` | Public Git `Repository` for fleet host configs |
 
 ## Variables
@@ -324,9 +324,9 @@ flightctl get catalogitem advancedbuild1 --catalog default
 flightctl get catalogitems --catalog default
 ```
 
-## Fleet: `testbuild1` OS + Grafana quadlet
+## Fleet: `testbuild1` OS + Grafana and Excalidraw quadlets
 
-Manual: [README.fleets-basic.md](../README.fleets-basic.md). After catalog items **`testbuild1`** (image builds playbook) and **`grafana-demo`** exist:
+Manual: [README.fleets-basic.md](../README.fleets-basic.md). After catalog items **`testbuild1`** (image builds playbook), **`grafana-demo`**, and **`excalidraw-demo`** exist:
 
 Optional gateway CLI checks (when the RHEM host is available): [README.fleets-basic.md — Optional `flightctl` catalog checks](../README.fleets-basic.md#optional-flightctl-catalog-checks-when-the-gateway-is-available).
 
@@ -338,7 +338,7 @@ ansible-playbook playbooks/rhem-fleet-grafana-demo.yml --tags verify --ask-vault
 | Tag | Main steps |
 |-----|------------|
 | `repository` / `git-repository` | Render `templates/repositories/rh-edge-manager-demo-git.yaml.j2`, `flightctl_resource` Git `Repository` |
-| `fleet` | Render fleet template (OS + Grafana + optional `config` gitRef), OIDC password grant, POST/PUT `/api/v1/fleets` (`rhem_flightctl_apply_fleet_rest.yml`; not `flightctl_resource`) |
+| `fleet` | Render fleet template (Grafana inline + Excalidraw `catalogItemRef` + optional `config` gitRef), OIDC password grant, POST/PUT `/api/v1/fleets` (`rhem_flightctl_apply_fleet_rest.yml`; not `flightctl_resource`) |
 | `verify` | REST GET fleet (+ git config asserts), `flightctl_resource_info` for Repository when git MOTD enabled (`rhem_flightctl_verify_fleet_rest.yml`, `rhem_flightctl_verify_git_repository.yml`) |
 
 Set `rhem_fleet_grafana_enabled: false` to skip. The fleet can exist with **zero** members until a device is enrolled and labeled `fleet: <rhem_fleet_grafana_selector_label_value>` (enrollment not in this playbook).

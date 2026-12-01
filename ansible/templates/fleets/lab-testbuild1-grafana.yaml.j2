@@ -18,6 +18,7 @@ spec:
       applications:
         - name: {{ rhem_fleet_grafana_app_name }}
           appType: quadlet
+{% if rhem_fleet_grafana_app_deploy_via_catalog_ref | bool %}
           catalogItemRef:
             catalog: {{ rhem_fleet_grafana_app_catalog_name }}
             item: {{ rhem_fleet_grafana_app_item_name }}
@@ -27,6 +28,70 @@ spec:
 {% for port in rhem_fleet_grafana_publish_ports %}
             - "{{ port }}"
 {% endfor %}
+{% else %}
+          runAs: root
+          ports:
+{% for port in rhem_fleet_grafana_publish_ports %}
+            - "{{ port }}"
+{% endfor %}
+          inline:
+            - path: grafana-demo.container
+              content: |
+                [Unit]
+                Description=Grafana demo (fleet inline quadlet)
+                After=network-online.target
+                Wants=network-online.target
+
+                [Container]
+                Image={{ rhem_fleet_grafana_container_image }}
+                ContainerName={{ rhem_fleet_grafana_app_name }}
+                PublishPort={{ rhem_fleet_grafana_publish_ports[0] }}
+
+                [Service]
+                Restart=always
+
+                [Install]
+                WantedBy=default.target
+{% endif %}
+{% if rhem_fleet_excalidraw_enabled | default(true) | bool %}
+        - name: {{ rhem_fleet_excalidraw_app_name }}
+          appType: quadlet
+{% if rhem_fleet_excalidraw_app_deploy_via_catalog_ref | default(false) | bool %}
+          catalogItemRef:
+            catalog: {{ rhem_fleet_excalidraw_app_catalog_name }}
+            item: {{ rhem_fleet_excalidraw_app_item_name }}
+            version: "{{ rhem_fleet_excalidraw_app_item_version }}"
+            channel: {{ rhem_fleet_excalidraw_app_channel }}
+          ports:
+{% for port in rhem_fleet_excalidraw_publish_ports %}
+            - "{{ port }}"
+{% endfor %}
+{% else %}
+          runAs: root
+          ports:
+{% for port in rhem_fleet_excalidraw_publish_ports %}
+            - "{{ port }}"
+{% endfor %}
+          inline:
+            - path: excalidraw-demo.container
+              content: |
+                [Unit]
+                Description=Excalidraw demo (fleet inline quadlet)
+                After=network-online.target
+                Wants=network-online.target
+
+                [Container]
+                Image={{ rhem_fleet_excalidraw_container_image }}
+                ContainerName={{ rhem_fleet_excalidraw_app_name }}
+                PublishPort={{ rhem_fleet_excalidraw_publish_ports[0] }}
+
+                [Service]
+                Restart=always
+
+                [Install]
+                WantedBy=default.target
+{% endif %}
+{% endif %}
 {% if rhem_fleet_grafana_git_config_enabled | bool %}
       config:
         - name: {{ rhem_fleet_grafana_git_config_entry_name }}

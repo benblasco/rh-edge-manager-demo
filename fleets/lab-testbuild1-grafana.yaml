@@ -39,6 +39,15 @@ spec:
 
                 [Install]
                 WantedBy=default.target
+        - name: excalidraw-demo
+          appType: quadlet
+          catalogItemRef:
+            catalog: default
+            item: excalidraw-demo
+            version: "1.0.0"
+            channel: testing
+          ports:
+            - "5000:80"
       config:
         - name: lab-testbuild1-grafana-motd
           gitRef:

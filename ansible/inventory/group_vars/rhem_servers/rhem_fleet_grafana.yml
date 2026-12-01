@@ -29,3 +29,16 @@ rhem_fleet_grafana_git_repository_url: https://github.com/benblasco/rh-edge-mana
 rhem_fleet_grafana_git_target_revision: main
 rhem_fleet_grafana_git_config_path: fleet-host-configs/lab-testbuild1-grafana
 rhem_fleet_grafana_git_config_entry_name: lab-testbuild1-grafana-motd
+
+# Second quadlet app: excalidraw-demo via catalogItemRef (reproduce device prefetch EDM-7035; Grafana stays inline).
+# https://redhat.atlassian.net/browse/EDM-7035
+rhem_fleet_excalidraw_enabled: true
+rhem_fleet_excalidraw_app_deploy_via_catalog_ref: true
+rhem_fleet_excalidraw_app_name: excalidraw-demo
+rhem_fleet_excalidraw_app_catalog_name: default
+rhem_fleet_excalidraw_app_item_name: excalidraw-demo
+rhem_fleet_excalidraw_app_item_version: "1.0.0"
+rhem_fleet_excalidraw_app_channel: testing
+rhem_fleet_excalidraw_container_image: docker.io/excalidraw/excalidraw:latest
+rhem_fleet_excalidraw_publish_ports:
+  - "5000:80"

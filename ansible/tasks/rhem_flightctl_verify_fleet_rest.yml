@@ -23,7 +23,73 @@
     that:
       - rhem_flightctl_fleet_verify_get.json.spec.template.spec.os.catalogItemRef.item is defined
       - (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([]) | length) >= 1
-    fail_msg: Fleet lab template missing expected OS or application catalogItemRef entries.
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([]))
+        | selectattr('name', 'equalto', rhem_fleet_grafana_app_name)
+        | list
+        | length
+        == 1
+    fail_msg: Fleet lab template missing expected OS or {{ rhem_fleet_grafana_app_name }} application entry.
+  tags: [verify]
+
+- name: Assert fleet template has Excalidraw when enabled
+  ansible.builtin.assert:
+    that:
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([])
+        | selectattr('name', 'equalto', rhem_fleet_excalidraw_app_name)
+        | list
+        | length)
+        == 1
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([])
+        | selectattr('name', 'equalto', rhem_fleet_excalidraw_app_name)
+        | map(attribute='ports')
+        | first
+        | join(','))
+        == (rhem_fleet_excalidraw_publish_ports | join(','))
+    fail_msg: >-
+      Fleet lab template missing {{ rhem_fleet_excalidraw_app_name }} or ports
+      {{ rhem_fleet_excalidraw_publish_ports | join(', ') }}.
+  when: rhem_fleet_excalidraw_enabled | default(true) | bool
+  tags: [verify]
+
+- name: Assert Excalidraw uses catalogItemRef when configured
+  ansible.builtin.assert:
+    that:
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([])
+        | selectattr('name', 'equalto', rhem_fleet_excalidraw_app_name)
+        | map(attribute='catalogItemRef.item')
+        | first)
+        == rhem_fleet_excalidraw_app_item_name
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([])
+        | selectattr('name', 'equalto', rhem_fleet_excalidraw_app_name)
+        | map(attribute='catalogItemRef.version')
+        | first)
+        == rhem_fleet_excalidraw_app_item_version
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([])
+        | selectattr('name', 'equalto', rhem_fleet_excalidraw_app_name)
+        | map(attribute='catalogItemRef.channel')
+        | first)
+        == rhem_fleet_excalidraw_app_channel
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([])
+        | selectattr('name', 'equalto', rhem_fleet_excalidraw_app_name)
+        | map(attribute='inline')
+        | first
+        | default([]))
+        | length
+        == 0
+    fail_msg: >-
+      {{ rhem_fleet_excalidraw_app_name }} must use catalogItemRef
+      ({{ rhem_fleet_excalidraw_app_catalog_name }}/{{ rhem_fleet_excalidraw_app_item_name }}
+      @ {{ rhem_fleet_excalidraw_app_item_version }}), not inline.
+  when:
+    - rhem_fleet_excalidraw_enabled | default(true) | bool
+    - rhem_fleet_excalidraw_app_deploy_via_catalog_ref | default(false) | bool
   tags: [verify]
 
 - name: Assert fleet template has Git MOTD config when enabled

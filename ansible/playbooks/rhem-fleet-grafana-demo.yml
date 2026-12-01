@@ -1,6 +1,6 @@
 ---
 # Apply lab fleet: testbuild1 OS + grafana-demo quadlet via RHEM API.
-# Requires: rhem-install-rpm.yml; catalog items testbuild1 and grafana-demo (see README.fleets-basic.md).
+# Requires: rhem-install-rpm.yml; catalog items testbuild1, grafana-demo, excalidraw-demo (see README.fleets-basic.md).
 # No enrolled device is required — fleet membership may be empty until devices are labeled.
 # Manifest source of truth: fleets/lab-testbuild1-grafana.yaml (repo root); template mirrors it.
 
@@ -78,7 +78,7 @@
         msg:
           - "Fleet: {{ rhem_fleet_grafana_name }}"
           - "Selector: {{ rhem_fleet_grafana_selector_label_key }}={{ rhem_fleet_grafana_selector_label_value }}"
-          - "Static manifest: fleets/lab-testbuild1-grafana.yaml"
+          - "Static manifest: fleets/lab-testbuild1-grafana.yaml (grafana inline, excalidraw catalogItemRef)"
           - "Devices with label (expect empty until Phase B): flightctl get devices -l '{{ rhem_fleet_grafana_selector_label_key }}={{ rhem_fleet_grafana_selector_label_value }}'"
           - "UI: https://{{ rhem_fqdn }}/"
       tags: [verify]

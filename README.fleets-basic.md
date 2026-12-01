@@ -1,9 +1,9 @@
-# Fleet: `testbuild1` OS + Grafana from the Software Catalog
+# Fleet: `testbuild1` OS + Grafana and Excalidraw from the Software Catalog
 
 Define a **Fleet** on the RHEM gateway that targets devices with a label selector and rolls out:
 
 1. **OS** — catalog item `testbuild1` @ `1.0.0` ([simplified image build + promotion](README.image-builds-basic.md)).
-2. **Application** — `grafana-demo` quadlet via **fleet `inline`** (`.container`); Software Catalog item is optional/demo-only ([Grafana catalog](README.catalog-quadlet.md), backup under [`fleets/backup/`](fleets/backup/)). Fleet `catalogItemRef` to this item fails on devices until [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035) is fixed.
+2. **Applications** — `grafana-demo` **inline** quadlet (workaround for [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035)); `excalidraw-demo` via **`catalogItemRef`** + `ports` only to reproduce the same device prefetch bug on a second app ([Grafana](README.catalog-quadlet.md#grafana-demo-quadlet), [Excalidraw](README.catalog-quadlet.md#excalidraw-demo-quadlet), backups under [`fleets/backup/`](fleets/backup/)).
 
 You can create and apply the fleet **before any image-mode device exists**. Membership stays empty until a device is enrolled, approved, in **image mode**, and labeled to match `spec.selector.matchLabels`.
 
@@ -14,10 +14,10 @@ You can create and apply the fleet **before any image-mode device exists**. Memb
 | Fleet name | `metadata.name` | `lab-testbuild1-grafana` |
 | Device selector | `spec.selector.matchLabels` | `fleet: lab-testbuild1-grafana` (label on **devices** in Phase B) |
 | OS catalog ref | `spec.template.spec.os.catalogItemRef` | `default` / `testbuild1` / `"1.0.0"` |
-| Application | `spec.template.spec.applications[]` | `grafana-demo`, `appType: quadlet`, `inline` (`.container`), `ports` — restore `catalogItemRef` from [`fleets/backup/`](fleets/backup/) when [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035) is resolved |
+| Applications | `spec.template.spec.applications[]` | `grafana-demo`: inline + `3000:3000`; `excalidraw-demo`: `catalogItemRef` → `excalidraw-demo` @ `1.0.0` / `testing`, `ports` `5000:80` (no `inline`) |
 | Git MOTD config | `spec.template.spec.config[].gitRef` | Repository `rh-edge-manager-demo-git`, `targetRevision: main`, `path: fleet-host-configs/lab-testbuild1-grafana` (maps to `/etc/motd` on devices) |
 
-Grafana `ports` live in the fleet template; with **inline** (this lab), quadlet content is in the fleet manifest. With `catalogItemRef`, content comes from the catalog item—device rollout is broken until [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035) is fixed (see [`fleets/backup/`](fleets/backup/)). Do not add `inline` together with `catalogItemRef` — the API rejects it (`oneOf` schema error). See [README.catalog-quadlet.md](README.catalog-quadlet.md).
+Grafana uses **inline** because fleet `catalogItemRef` prefetch failed on devices ([EDM-7035](https://redhat.atlassian.net/browse/EDM-7035)). Excalidraw intentionally uses **`catalogItemRef` + `ports` only** in the fleet so you can reproduce that failure on a catalog-published quadlet. Do not combine `catalogItemRef` and `inline` on the **same** application — the API rejects it (`oneOf`). Wrong inline Excalidraw snapshot: [`fleets/backup/lab-testbuild1-grafana.inline-excalidraw-2026-11-30.yaml`](fleets/backup/lab-testbuild1-grafana.inline-excalidraw-2026-11-30.yaml).
 
 Optional for a home lab: `configProviders`, `spec.resources`, `rolloutPolicy` — defer until you run multiple devices.
 
@@ -30,6 +30,7 @@ Optional for a home lab: `configProviders`, `spec.resources`, `rolloutPolicy` �
 | RHEM installed, API reachable | [README.rhem-install-rpm.md](README.rhem-install-rpm.md), `flightctl login` or Ansible `rhem_flightctl_connection.yml` |
 | OS in catalog | `testbuild1` in `default` @ `1.0.0` — [README.image-builds-basic.md](README.image-builds-basic.md) or `ansible/playbooks/rhem-image-builds.yml` |
 | Grafana in catalog | `grafana-demo` in `default` @ `1.0.0` — [README.catalog-quadlet.md](README.catalog-quadlet.md) or `ansible/playbooks/rhem-catalog-grafana-demo.yml` |
+| Excalidraw in catalog | `excalidraw-demo` in `default` @ `1.0.0` — [README.catalog-quadlet.md](README.catalog-quadlet.md) or `ansible/playbooks/rhem-catalog-excalidraw-demo.yml` |
 
 Publish Grafana when ready:
 
@@ -44,7 +45,7 @@ ansible-playbook playbooks/rhem-catalog-grafana-demo.yml --ask-vault-pass
 | --- | --- |
 | Image-mode device | Enrolled, **approved**, `status.capabilities.osMode: image` |
 | Labels | `fleet: lab-testbuild1-grafana` (must match selector) |
-| Egress | Device can pull `docker.io/grafana/grafana:latest` (or use a mirror in catalog + quadlet `Image=`) |
+| Egress | Device can pull `docker.io/grafana/grafana:latest` and `docker.io/excalidraw/excalidraw:latest` (or use mirrors in catalog + quadlet `Image=`) |
 | Selector hygiene | No second fleet selecting the same device (`MultipleOwners`) |
 
 ## Optional: `flightctl` catalog checks (when the gateway is available)
@@ -55,7 +56,7 @@ Run these on the **RHEM gateway** (or any host where `flightctl` is logged in to
 
 1. RHEM API is up (`flightctl login` if the session expired — [README.rhem-use.md](README.rhem-use.md)).
 2. OS catalog item came from [README.image-builds-basic.md](README.image-builds-basic.md) (or `ansible/playbooks/rhem-image-builds.yml` with promotion enabled).
-3. Grafana catalog item came from [README.catalog-quadlet.md](README.catalog-quadlet.md) (or `ansible/playbooks/rhem-catalog-grafana-demo.yml`).
+3. Grafana and Excalidraw catalog items came from [README.catalog-quadlet.md](README.catalog-quadlet.md) (or `rhem-catalog-grafana-demo.yml` / `rhem-catalog-excalidraw-demo.yml`).
 
 On the host where you run `flightctl`:
 
@@ -69,6 +70,7 @@ dnf list installed flightctl-cli
 flightctl get catalog/default
 flightctl get catalogitem testbuild1 --catalog default
 flightctl get catalogitem grafana-demo --catalog default
+flightctl get catalogitem excalidraw-demo --catalog default
 flightctl get catalogitems --catalog default
 ```
 
@@ -81,14 +83,16 @@ The fleet manifest pins **`testbuild1`** and **`grafana-demo`** at version **`1.
 ```bash
 flightctl get catalogitem testbuild1 --catalog default -o yaml
 flightctl get catalogitem grafana-demo --catalog default -o yaml
+flightctl get catalogitem excalidraw-demo --catalog default -o yaml
 ```
 
 | Catalog item | Expected for this fleet | What to look for in YAML |
 | --- | --- | --- |
 | `testbuild1` | OS @ `1.0.0` | A published version `1.0.0` after `ImagePromotion` completes; item is the lab RHEL image promoted to `default` |
 | `grafana-demo` | Application @ `1.0.0` | `spec.type: quadlet`, `spec.category: application`, version `1.0.0` with channel `testing`, artifact `docker.io/grafana/grafana` (matches [catalog manifest](catalog/applications/grafana-demo/catalogitem.yaml)) |
+| `excalidraw-demo` | Application @ `1.0.0` | `spec.type: quadlet`, port `5000:80` in fleet, artifact `docker.io/excalidraw/excalidraw` ([catalog manifest](catalog/applications/excalidraw-demo/catalogitem.yaml)) |
 
-In the UI: **Software Catalog** should list both items with the versions above.
+In the UI: **Software Catalog** should list all three OS/application items with the versions above.
 
 ### If an item is missing
 
@@ -96,6 +100,7 @@ In the UI: **Software Catalog** should list both items with the versions above.
 | --- | --- |
 | `testbuild1` | Follow [README.image-builds-basic.md](README.image-builds-basic.md) through image build and `ImagePromotion`, or `cd ansible && ansible-playbook playbooks/rhem-image-builds.yml --ask-vault-pass` |
 | `grafana-demo` | `cd ansible && ansible-playbook playbooks/rhem-catalog-grafana-demo.yml --ask-vault-pass`, or `flightctl apply -f catalog/applications/grafana-demo/catalogitem.yaml` on the gateway |
+| `excalidraw-demo` | `cd ansible && ansible-playbook playbooks/rhem-catalog-excalidraw-demo.yml --ask-vault-pass`, or `flightctl apply -f catalog/applications/excalidraw-demo/catalogitem.yaml` on the gateway |
 
 ### Controller alternative (no gateway SSH)
 
@@ -105,6 +110,7 @@ From the Ansible controller (API only):
 cd ansible
 ansible-playbook playbooks/rhem-image-builds.yml --tags verify --ask-vault-pass
 ansible-playbook playbooks/rhem-catalog-grafana-demo.yml --tags verify --ask-vault-pass
+ansible-playbook playbooks/rhem-catalog-excalidraw-demo.yml --tags verify --ask-vault-pass
 ```
 
 The image-build verify tag lists `CatalogItem` resources when promotion is enabled; the Grafana verify tag fetches `grafana-demo` over the API.
@@ -182,6 +188,7 @@ When the gateway is reachable, run the checks in [Optional: `flightctl` catalog 
 ```bash
 flightctl get catalogitem testbuild1 --catalog default
 flightctl get catalogitem grafana-demo --catalog default
+flightctl get catalogitem excalidraw-demo --catalog default
 ```
 
 ### 2. Apply the fleet
@@ -231,6 +238,7 @@ Checklist (not automated in this repo unless you add enrollment playbooks later)
 4. Add label **`fleet: lab-testbuild1-grafana`** on the `Device` resource ([selecting devices into a fleet (CLI)](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-select_devices_into_a_fleet_by_using_the_cli)).
 5. Watch rollout: `status.updated.status` → `UpToDate`, `status.applicationsSummary.status` → `Healthy`.
 6. Open Grafana: `http://<device-ip>:3000` — default login `admin` / `admin` (change on first sign-in).
+7. Open Excalidraw: `http://<device-ip>:5000`.
 
 Dry-run membership after labeling:
 
@@ -242,7 +250,9 @@ On the device (RHEL):
 
 ```bash
 sudo systemctl status grafana-demo.service
+sudo systemctl status excalidraw-demo.service
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/login
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5000/
 ```
 
 ## Related documentation
@@ -250,7 +260,7 @@ curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/login
 | Topic | Link |
 | --- | --- |
 | OS catalog (`testbuild1`) | [README.image-builds-basic.md](README.image-builds-basic.md) |
-| Grafana quadlet catalog | [README.catalog-quadlet.md](README.catalog-quadlet.md) |
+| Grafana / Excalidraw quadlet catalog | [README.catalog-quadlet.md](README.catalog-quadlet.md) |
 | Ansible fleet playbook | [ansible/README.md](ansible/README.md) |
 | Managing device fleets | [Product doc — managing device fleets](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/plan-managing_device_fleets) |
 | `catalogItemRef` fields | [Catalog item reference specification](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/deploy-ref_catalog_item_ref) |

@@ -79,11 +79,11 @@ RHEM gateway host (optional CLI):
 flightctl get catalogitem grafana-demo --catalog default -o yaml
 ```
 
-## Fleet (OS + Grafana)
+## Fleet (OS + Grafana + Excalidraw)
 
-Full procedure (Phase A without a device, Phase B when you enroll one): **[README.fleets-basic.md](README.fleets-basic.md)**. Canonical manifest: [`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml) (**inline** quadlet; prior **catalogItemRef** layout in [`fleets/backup/`](fleets/backup/)).
+Full procedure (Phase A without a device, Phase B when you enroll one): **[README.fleets-basic.md](README.fleets-basic.md)**. Canonical manifest: [`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml) — Grafana **inline**, Excalidraw **`catalogItemRef`** (EDM-7035 repro); prior layouts in [`fleets/backup/`](fleets/backup/).
 
-After **`testbuild1`** and **`grafana-demo`** exist in the catalog, apply the fleet from the Ansible controller (no `flightctl apply` on the gateway):
+After **`testbuild1`**, **`grafana-demo`**, and **`excalidraw-demo`** exist in the catalog, apply the fleet from the Ansible controller (no `flightctl apply` on the gateway):
 
 ```bash
 cd ansible
@@ -192,13 +192,15 @@ getenforce
 
 ### Fleet reference (manual)
 
-When you add Excalidraw to a fleet, use `appType: quadlet` and host port 5000:
+This lab fleet references the **catalog** for Excalidraw (not inline) to mirror the Grafana `catalogItemRef` shape that triggers [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035) on devices. See [`fleets/lab-testbuild1-grafana.yaml`](fleets/lab-testbuild1-grafana.yaml). Roll back mistaken inline deploy: [`fleets/backup/lab-testbuild1-grafana.inline-excalidraw-2026-11-30.yaml`](fleets/backup/lab-testbuild1-grafana.inline-excalidraw-2026-11-30.yaml).
+
+```bash
+flightctl apply -f fleets/lab-testbuild1-grafana.yaml
+flightctl get fleet lab-testbuild1-grafana -o yaml
+getenforce
+```
 
 ```yaml
-spec:
-  template:
-    spec:
-      applications:
         - name: excalidraw-demo
           appType: quadlet
           catalogItemRef:
@@ -210,6 +212,6 @@ spec:
             - "5000:80"
 ```
 
-On RHEM 1.4 with [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035), prefer **inline** `.container` in the fleet (as for Grafana) until catalog prefetch on devices is fixed; keep this catalog item for UI/API demos.
+Ansible: `ansible/playbooks/rhem-fleet-grafana-demo.yml`; `rhem_fleet_excalidraw_app_deploy_via_catalog_ref: true` in `rhem_fleet_grafana.yml`. Set `rhem_fleet_excalidraw_enabled: false` to drop the app.
 
 Devices need outbound access to pull `docker.io/excalidraw/excalidraw:latest` unless you mirror the image in `artifacts[].uri`.
