@@ -23,10 +23,12 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `playbooks/rhem-catalog-grafana-demo.yml` | Grafana quadlet `CatalogItem` → `default` catalog ([README.catalog-quadlet.md](../README.catalog-quadlet.md)) |
 | `playbooks/rhem-catalog-excalidraw-demo.yml` | Excalidraw quadlet `CatalogItem` → `default` catalog ([README.catalog-quadlet.md](../README.catalog-quadlet.md)) |
 | `playbooks/rhem-fleet-grafana-demo.yml` | Grafana quadlet `Fleet` (inline app; catalog item demo-only — [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035)) |
+| `playbooks/rhem-fleet-advanced.yml` | Advanced OS `Fleet` (`advancedbuild1` + Git MOTD; no applications — [README.fleets-advanced.md](../README.fleets-advanced.md)) |
 | `tasks/rhem_flightctl_render_and_apply.yml` | Shared: Jinja → `flightctl_resource` / `flightctl_image_builder` (no `flightctl apply`) |
 | `tasks/rhem_flightctl_apply_fleet_rest.yml` | Fleet-only: REST apply (workaround `flightctl.core` Fleet pydantic validation) |
 | `tasks/rhem_flightctl_bearer_oidc_password.yml` | Control-plane OIDC password bearer |
-| `tasks/rhem_flightctl_verify_fleet_rest.yml` | Fleet verify over REST |
+| `tasks/rhem_flightctl_verify_fleet_rest.yml` | Grafana fleet verify over REST |
+| `tasks/rhem_flightctl_verify_fleet_advanced_rest.yml` | Advanced fleet verify over REST (OS only, empty applications) |
 | `tasks/rhem_flightctl_wait_imagebuild.yml` | Poll `flightctl_image_builder_info` until build completes |
 | `tasks/rhem_flightctl_wait_imagepromotion.yml` | Poll `flightctl_resource_info` for `ImagePromotion` |
 | `tasks/rhem_flightctl_wait_imageexport.yml` | Poll `flightctl_image_builder_info` for `ImageExport` (QCOW2) |
@@ -41,6 +43,7 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `inventory/group_vars/rhem_servers/rhem_catalog_grafana.yml` | Grafana catalog apply toggles and item name |
 | `inventory/group_vars/rhem_servers/rhem_catalog_excalidraw.yml` | Excalidraw catalog apply toggles and item name |
 | `inventory/group_vars/rhem_servers/rhem_fleet_grafana.yml` | Grafana + Excalidraw fleet names, inline/catalog refs, optional Git MOTD `gitRef` |
+| `inventory/group_vars/rhem_servers/rhem_fleet_advanced.yml` | Advanced OS fleet name/selector, `advancedbuild1` catalog ref, optional Git MOTD `gitRef` |
 | `templates/repositories/rh-edge-manager-demo-git.yaml.j2` | Public Git `Repository` for fleet host configs |
 
 ## Variables
@@ -342,6 +345,38 @@ ansible-playbook playbooks/rhem-fleet-grafana-demo.yml --tags verify --ask-vault
 | `verify` | REST GET fleet (+ git config asserts), `flightctl_resource_info` for Repository when git MOTD enabled (`rhem_flightctl_verify_fleet_rest.yml`, `rhem_flightctl_verify_git_repository.yml`) |
 
 Set `rhem_fleet_grafana_enabled: false` to skip. The fleet can exist with **zero** members until a device is enrolled and labeled `fleet: <rhem_fleet_grafana_selector_label_value>` (enrollment not in this playbook).
+
+## Fleet: `advancedbuild1` OS + Git MOTD (no applications)
+
+Manual: [README.fleets-advanced.md](../README.fleets-advanced.md). After catalog item **`advancedbuild1`** @ `1.0.0` exists ([README.image-builds-advanced.md](../README.image-builds-advanced.md)):
+
+```bash
+ansible-playbook playbooks/rhem-fleet-advanced.yml --tags repository,fleet --ask-vault-pass
+ansible-playbook playbooks/rhem-fleet-advanced.yml --tags verify --ask-vault-pass
+```
+
+| Tag | Main steps |
+|-----|------------|
+| `repository` / `git-repository` | Render `templates/repositories/rh-edge-manager-demo-git.yaml.j2`, `flightctl_resource` Git `Repository` |
+| `fleet` | Render [`templates/fleets/fleet-advanced.yaml.j2`](templates/fleets/fleet-advanced.yaml.j2) (OS + optional `config` gitRef), OIDC password grant, POST/PUT `/api/v1/fleets` (`rhem_flightctl_apply_fleet_rest.yml`) |
+| `verify` | REST GET fleet (`rhem_flightctl_verify_fleet_advanced_rest.yml`), `flightctl_resource_info` for Repository when git MOTD enabled |
+
+Set `rhem_fleet_advanced_enabled: false` to skip. Label devices with `fleet: <rhem_fleet_advanced_selector_label_value>` (`fleet-advanced` in the lab vars file) for Phase B rollout.
+
+RHEL verification (gateway or controller with CLI login):
+
+```bash
+dnf list installed flightctl-cli
+flightctl get catalogitem advancedbuild1 --catalog default
+flightctl get fleet fleet-advanced -o yaml
+```
+
+On a labeled device:
+
+```bash
+cat /etc/motd
+getenforce
+```
 
 ## RHEL verification (on the target after a successful run)
 

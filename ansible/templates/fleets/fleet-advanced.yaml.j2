@@ -1,0 +1,25 @@
+apiVersion: flightctl.io/v1beta1
+kind: Fleet
+metadata:
+  name: {{ rhem_fleet_advanced_name }}
+  labels:
+    purpose: {{ rhem_fleet_advanced_metadata_label_purpose }}
+spec:
+  selector:
+    matchLabels:
+      {{ rhem_fleet_advanced_selector_label_key }}: {{ rhem_fleet_advanced_selector_label_value }}
+  template:
+    spec:
+      os:
+        catalogItemRef:
+          catalog: {{ rhem_fleet_advanced_os_catalog_name }}
+          item: {{ rhem_fleet_advanced_os_item_name }}
+          version: "{{ rhem_fleet_advanced_os_item_version }}"
+{% if rhem_fleet_advanced_git_config_enabled | bool %}
+      config:
+        - name: {{ rhem_fleet_advanced_git_config_entry_name }}
+          gitRef:
+            repository: {{ rhem_fleet_advanced_git_repository_name }}
+            targetRevision: {{ rhem_fleet_advanced_git_target_revision }}
+            path: {{ rhem_fleet_advanced_git_config_path }}
+{% endif %}

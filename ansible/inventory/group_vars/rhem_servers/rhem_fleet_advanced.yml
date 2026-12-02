@@ -1,0 +1,19 @@
+---
+# Advanced fleet: advancedbuild1 OS + Git MOTD only (see README.fleets-advanced.md).
+rhem_fleet_advanced_enabled: true
+rhem_fleet_advanced_name: fleet-advanced
+rhem_fleet_advanced_selector_label_key: fleet
+rhem_fleet_advanced_selector_label_value: fleet-advanced
+rhem_fleet_advanced_metadata_label_purpose: demo
+
+rhem_fleet_advanced_os_catalog_name: default
+rhem_fleet_advanced_os_item_name: advancedbuild1
+rhem_fleet_advanced_os_item_version: "1.0.0"
+
+# Git-sourced /etc/motd (fleet-host-configs/fleet-advanced/etc/motd on main).
+rhem_fleet_advanced_git_config_enabled: true
+rhem_fleet_advanced_git_repository_name: rh-edge-manager-demo-git
+rhem_fleet_advanced_git_repository_url: https://github.com/benblasco/rh-edge-manager-demo.git
+rhem_fleet_advanced_git_target_revision: main
+rhem_fleet_advanced_git_config_path: fleet-host-configs/fleet-advanced
+rhem_fleet_advanced_git_config_entry_name: fleet-advanced-motd

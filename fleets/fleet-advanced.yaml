@@ -1,0 +1,23 @@
+apiVersion: flightctl.io/v1beta1
+kind: Fleet
+metadata:
+  name: fleet-advanced
+  labels:
+    purpose: demo
+spec:
+  selector:
+    matchLabels:
+      fleet: fleet-advanced
+  template:
+    spec:
+      os:
+        catalogItemRef:
+          catalog: default
+          item: advancedbuild1
+          version: "1.0.0"
+      config:
+        - name: fleet-advanced-motd
+          gitRef:
+            repository: rh-edge-manager-demo-git
+            targetRevision: main
+            path: fleet-host-configs/fleet-advanced

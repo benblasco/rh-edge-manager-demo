@@ -16,6 +16,7 @@ Step through these on the RHEM host (and related lab infra) using `flightctl` an
 | 4 | [Advanced bootc builds (Containerfile)](README.image-builds-advanced.md) | Custom layers with Podman, push to lab registry, `CatalogItem` for OS images |
 | 5 | [Grafana quadlet catalog item](README.catalog-quadlet.md) | Application `CatalogItem` (`spec.type: quadlet`) |
 | 6 | [Basic fleet: OS + Grafana](README.fleets-basic.md) | `testbuild1` + `grafana-demo` fleet; **no device required** to apply the fleet resource |
+| 7 | [Advanced fleet: OS + Git MOTD](README.fleets-advanced.md) | `advancedbuild1` fleet, no applications; **no device required** to apply the fleet resource |
 
 ## Automated install and configure
 
@@ -30,6 +31,7 @@ Start here: **[ansible/README.md](ansible/README.md)** (inventory, `vault.yml`, 
 | 3 | `ansible/playbooks/rhem-image-builds-advanced.yml` | [README.image-builds-advanced.md](README.image-builds-advanced.md) |
 | 4 | `ansible/playbooks/rhem-catalog-grafana-demo.yml` | [README.catalog-quadlet.md](README.catalog-quadlet.md) |
 | 5 | `ansible/playbooks/rhem-fleet-grafana-demo.yml` | [README.fleets-basic.md](README.fleets-basic.md) |
+| 6 | `ansible/playbooks/rhem-fleet-advanced.yml` | [README.fleets-advanced.md](README.fleets-advanced.md) |
 
 ## Lab notes
 

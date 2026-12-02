@@ -1,0 +1,68 @@
+---
+# Read advanced fleet status over REST (OS + git MOTD; no applications).
+
+- name: Obtain OIDC bearer for control-plane API
+  ansible.builtin.include_tasks: rhem_flightctl_bearer_oidc_password.yml
+  tags: [verify]
+
+- name: Get fleet from gateway (REST)
+  ansible.builtin.uri:
+    url: >-
+      {{ rhem_flightctl_connection.flightctl_host | regex_replace('/$', '') }}/api/v1/fleets/{{ rhem_fleet_advanced_name }}
+    method: GET
+    headers:
+      Authorization: "Bearer {{ rhem_flightctl_bearer_token }}"
+    validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+    status_code: [200]
+  register: rhem_flightctl_fleet_verify_get
+  changed_when: false
+  tags: [verify]
+
+- name: Assert fleet template has expected OS catalogItemRef
+  ansible.builtin.assert:
+    that:
+      - rhem_flightctl_fleet_verify_get.json.spec.template.spec.os.catalogItemRef.item is defined
+      - >-
+        rhem_flightctl_fleet_verify_get.json.spec.template.spec.os.catalogItemRef.item
+        == rhem_fleet_advanced_os_item_name
+      - >-
+        rhem_flightctl_fleet_verify_get.json.spec.template.spec.os.catalogItemRef.version
+        == rhem_fleet_advanced_os_item_version
+    fail_msg: >-
+      Fleet {{ rhem_fleet_advanced_name }} OS must reference
+      {{ rhem_fleet_advanced_os_item_name }} @ {{ rhem_fleet_advanced_os_item_version }}.
+  tags: [verify]
+
+- name: Assert fleet template has no applications
+  ansible.builtin.assert:
+    that:
+      - (rhem_flightctl_fleet_verify_get.json.spec.template.spec.applications | default([]) | length) == 0
+    fail_msg: Fleet {{ rhem_fleet_advanced_name }} must not define spec.template.spec.applications entries.
+  tags: [verify]
+
+- name: Assert fleet template has Git MOTD config when enabled
+  ansible.builtin.assert:
+    that:
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.config | default([]))
+        | selectattr('name', 'equalto', rhem_fleet_advanced_git_config_entry_name)
+        | list
+        | length
+        == 1
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.config | default([]))
+        | selectattr('name', 'equalto', rhem_fleet_advanced_git_config_entry_name)
+        | map(attribute='gitRef.repository')
+        | first
+        == rhem_fleet_advanced_git_repository_name
+      - >-
+        (rhem_flightctl_fleet_verify_get.json.spec.template.spec.config | default([]))
+        | selectattr('name', 'equalto', rhem_fleet_advanced_git_config_entry_name)
+        | map(attribute='gitRef.path')
+        | first
+        == rhem_fleet_advanced_git_config_path
+    fail_msg: >-
+      Fleet template missing gitRef config {{ rhem_fleet_advanced_git_config_entry_name }}
+      (repository {{ rhem_fleet_advanced_git_repository_name }}, path {{ rhem_fleet_advanced_git_config_path }}).
+  when: rhem_fleet_advanced_git_config_enabled | default(false) | bool
+  tags: [verify]
