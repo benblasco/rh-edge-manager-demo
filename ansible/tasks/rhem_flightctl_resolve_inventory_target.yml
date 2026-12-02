@@ -1,0 +1,54 @@
+---
+# Set rhem_fqdn for localhost API plays from inventory (rhem_servers group).
+# Pass -e rhem_target=<inventory_hostname> when more than one gateway is defined.
+
+- name: Use explicit rhem_target for API
+  ansible.builtin.set_fact:
+    rhem_play_target: "{{ rhem_target }}"
+  when: rhem_target is defined
+  tags: [always]
+
+- name: Auto-select sole rhem_servers inventory host
+  ansible.builtin.set_fact:
+    rhem_play_target: "{{ groups['rhem_servers'] | first }}"
+  when:
+    - rhem_play_target is not defined
+    - groups['rhem_servers'] | length == 1
+  tags: [always]
+
+- name: Require rhem_target when multiple rhem_servers hosts exist
+  ansible.builtin.assert:
+    that:
+      - rhem_play_target is defined
+      - rhem_play_target | length > 0
+    fail_msg: >-
+      Multiple hosts under rhem_servers in inventory. Pass
+      -e rhem_target=<inventory_hostname>, e.g.
+      -e rhem_target=rhem2.hex.blasco.id.au
+  tags: [always]
+
+- name: Validate rhem_target is in rhem_servers
+  ansible.builtin.assert:
+    that:
+      - rhem_play_target in groups['rhem_servers']
+    fail_msg: >-
+      rhem_target {{ rhem_play_target | default('') }} is not in rhem_servers:
+      {{ groups['rhem_servers'] | join(', ') }}
+  tags: [always]
+
+- name: Set RHEM API FQDN from inventory host vars
+  ansible.builtin.set_fact:
+    rhem_fqdn: >-
+      {{
+        hostvars[rhem_play_target].rhem_fqdn
+        | default(hostvars[rhem_play_target].ansible_host)
+        | default(rhem_play_target)
+      }}
+    rhem_base_domain: >-
+      {{
+        hostvars[rhem_play_target].rhem_base_domain
+        | default(hostvars[rhem_play_target].rhem_fqdn)
+        | default(hostvars[rhem_play_target].ansible_host)
+        | default(rhem_play_target)
+      }}
+  tags: [always]

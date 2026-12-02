@@ -290,6 +290,11 @@
           Set rhem_pam_password in inventory/group_vars/rhem_servers/vault.yml.
       tags: [always]
 
+    - name: Resolve RHEM API target from inventory
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../tasks/rhem_flightctl_resolve_inventory_target.yml"
+      tags: [always]
+
   tasks:
     - name: Register advanced OS CatalogItem via API
       ansible.builtin.include_tasks:

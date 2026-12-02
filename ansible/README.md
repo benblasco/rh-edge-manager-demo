@@ -14,7 +14,7 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | Path | Purpose |
 |------|---------|
 | `requirements.yml` | Galaxy collections |
-| `inventory/hosts.yml` | Target host(s) in group `rhem_servers` |
+| `inventory/hosts.yml` | Target host(s) in group `rhem_servers` (`rhem_fqdn` per host) |
 | `inventory/group_vars/rhem_servers/rhem.yml` | Non-secret variables |
 | `inventory/group_vars/rhem_servers/vault.yml` | Secrets (not in git; see `vault.yml.example`) |
 | `playbooks/rhem-install-rpm.yml` | Connected RPM install |
@@ -36,6 +36,7 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `tasks/rhem_flightctl_wait_imagepromotion.yml` | Poll Image Builder REST for `ImagePromotion` Ready conditions |
 | `tasks/rhem_flightctl_wait_imageexport.yml` | Poll `flightctl_image_builder_info` for `ImageExport` (QCOW2) |
 | `tasks/rhem_flightctl_bearer_from_refresh.yml` | OIDC refresh → bearer for Image Builder API modules |
+| `tasks/rhem_flightctl_resolve_inventory_target.yml` | Localhost API plays: `rhem_fqdn` from inventory (`rhem_target` when multiple RHEM servers) |
 | `templates/imagebuilds/*.j2` | API manifests for Repository, ImageBuild, ImageExport, ImagePromotion (rendered on controller) |
 | `templates/advancedbuilds/*.j2` | Containerfile, `config.toml`, registry drop-in, advanced `CatalogItem` |
 | `templates/fleets/*.j2` | Fleet definitions (e.g. Grafana quadlet + `catalogItemRef`) |
@@ -49,9 +50,19 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `inventory/group_vars/rhem_servers/rhem_fleet_advanced.yml` | Advanced OS fleet name/selector, `advancedbuild1` catalog ref, optional Git MOTD `gitRef` |
 | `templates/repositories/rh-edge-manager-demo-git.yaml.j2` | Public Git `Repository` for fleet host configs |
 
+## Inventory model
+
+Group **`rhem_servers`** lists full RHEM lab instances: one RHEL machine per host entry, with the connected RPM stack (including `flightctl-gateway.service` and the rest of the gateway) on **that same host** as SSH target `ansible_host`. This repo does not model a remote API gateway separate from the RHEM server.
+
+On each inventory host, set **`rhem_fqdn`** (and optionally `rhem_base_domain`) to that machine’s HTTPS name. Localhost API playbooks build `https://{{ rhem_fqdn }}` from [`rhem_flightctl_connection.yml`](inventory/group_vars/rhem_servers/rhem_flightctl_connection.yml) after [`rhem_flightctl_resolve_inventory_target.yml`](tasks/rhem_flightctl_resolve_inventory_target.yml) copies `rhem_fqdn` from the chosen inventory host.
+
+Extra var **`rhem_target`** selects **which RHEM server** when inventory lists more than one host (for example `rhem` and `rhem2`). It is an inventory hostname under `rhem_servers`, not a different role from the SSH host.
+
 ## Variables
 
-Edit `inventory/group_vars/rhem_servers/rhem.yml` for FQDN, RHSM repo id, firewall ports, and demo TLS behaviour.
+Set **`rhem_fqdn`** on each host under `inventory/hosts.yml`. Edit `inventory/group_vars/rhem_servers/rhem.yml` for RHSM repo id, firewall ports, and demo TLS behaviour.
+
+**Localhost API playbooks** (catalog, fleet apply, image-build API plays) run on the controller and resolve the target server via `rhem_flightctl_resolve_inventory_target.yml`: if exactly one host is in `rhem_servers`, that host’s `rhem_fqdn` is used automatically; with multiple RHEM servers, pass **`-e rhem_target=<inventory_hostname>`** (for example `-e rhem_target=rhem2.hex.blasco.id.au`).
 
 Secrets in `vault.yml` (copy from `vault.yml.example`):
 
@@ -242,7 +253,7 @@ ansible-playbook playbooks/rhem-catalog-grafana-demo.yml --ask-vault-pass
 
 The playbook reads [`catalog/applications/grafana-demo/catalogitem.yaml`](../catalog/applications/grafana-demo/catalogitem.yaml) on the controller and applies it with `flightctl.core.flightctl_resource` (`kind: CatalogItem`, `catalog_name: default`). It does not copy a manifest to the RHEM host or require `flightctl` CLI on the gateway for catalog publish. Fleet deployment is not part of this playbook.
 
-Connection settings: `rhem_flightctl_connection.yml` and `rhem_pam_password` in vault (same PAM user as `flightctl login` on the host).
+Connection settings: `rhem_fqdn` from inventory (see above), `rhem_flightctl_connection.yml`, and `rhem_pam_password` in vault (same PAM user as `flightctl login` on the host).
 
 ### Tags (`rhem-catalog-grafana-demo.yml`)
 

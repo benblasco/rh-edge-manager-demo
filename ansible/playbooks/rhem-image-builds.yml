@@ -156,6 +156,11 @@
           flightctl_image_builder* modules). See ansible/README.md.
       tags: [always]
 
+    - name: Resolve RHEM API target from inventory
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../tasks/rhem_flightctl_resolve_inventory_target.yml"
+      tags: [always]
+
     - name: Obtain bearer token for Image Builder API from refresh token
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../tasks/rhem_flightctl_bearer_from_refresh.yml"

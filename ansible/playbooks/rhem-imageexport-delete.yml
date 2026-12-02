@@ -17,6 +17,21 @@
       flightctl_host: "{{ rhem_flightctl_image_builder_host }}"
       flightctl_token: "{{ rhem_flightctl_bearer_token }}"
       flightctl_validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+  pre_tasks:
+    - name: Require vault OIDC refresh token for Image Builder API
+      ansible.builtin.assert:
+        that:
+          - rhem_flightctl_refresh_token is defined
+          - rhem_flightctl_refresh_token | length > 0
+          - rhem_flightctl_refresh_token != 'CHANGEME'
+        fail_msg: >-
+          Set rhem_flightctl_refresh_token in vault.yml. See ansible/README.md.
+      tags: [always]
+
+    - name: Resolve RHEM API target from inventory
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../tasks/rhem_flightctl_resolve_inventory_target.yml"
+      tags: [always]
   tasks:
     - name: Obtain bearer token for Image Builder API
       ansible.builtin.include_tasks:

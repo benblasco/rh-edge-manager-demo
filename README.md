@@ -4,6 +4,12 @@ Documentation for installing and operating Red Hat Edge Manager (RHEM) on RHEL i
 
 **Typical order:** install the control plane → configure CLI/UI access → build or import OS images → publish catalog items → (optional) define fleets. Use either the manual guides or the Ansible playbooks under `ansible/`; the playbooks follow the same steps as the manuals.
 
+## Lab architecture
+
+In this repo, each lab instance is **one RHEL host** where the RHEM control plane and HTTPS gateway are **co-located** (connected RPM install on a single box). Ansible inventory group `rhem_servers` names those hosts; each host’s `rhem_fqdn` is the UI and API URL for that same machine.
+
+The **Ansible controller** is separate: playbooks either SSH to a `rhem_servers` host (install, worker, Podman builds) or run on `localhost` and call `https://{{ rhem_fqdn }}` via `flightctl.core`. See [ansible/README.md](ansible/README.md) for `rhem_fqdn`, inventory, and `-e rhem_target=` when more than one RHEM server is defined.
+
 ## Manual install and configure
 
 Step through these on the RHEM host (and related lab infra) using `flightctl` and product docs.

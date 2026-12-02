@@ -1,8 +1,10 @@
 ---
 # Non-secret defaults for connected RPM install (demo/lab).
 # Secrets: copy vault.yml.example to vault.yml and ansible-vault encrypt vault.yml
+#
+# rhem_fqdn / rhem_base_domain: set per host in inventory/hosts.yml (not here).
+# Localhost API playbooks resolve them via tasks/rhem_flightctl_resolve_inventory_target.yml.
 
-rhem_fqdn: rhem.hex.blasco.id.au
 rhem_base_domain: "{{ rhem_fqdn }}"
 
 rhem_pam_username: user1
