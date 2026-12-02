@@ -44,18 +44,27 @@ sudo dnf install -y flightctl-services
 
 ## DNS and TLS — service configuration (playbook tag: `install`, before first start)
 
-Configure **after** `flightctl-services` is installed (the RPM ships a full default at `/etc/flightctl/service-config.yaml.rpmnew`).
+Configure **after** `flightctl-services` is installed. The RPM ships a **full** default configuration file:
+
+- **First install:** `/etc/flightctl/service-config.yaml` (no `.rpmnew` file).
+- **Upgrade / re-seed:** `/etc/flightctl/service-config.yaml.rpmnew` when the package preserves an existing config.
 
 **Do not** replace `/etc/flightctl/service-config.yaml` with a short snippet only. Services render configs from the **full** file; a minimal file breaks API, PAM issuer, and gateway startup.
 
-Seed from the package default and set your FQDN:
+Set your FQDN in the live config (on first install, edit the file the RPM already created):
+
+```bash
+sudo sed -i 's/^  baseDomain:.*/  baseDomain: rhem.hex.blasco.id.au/' /etc/flightctl/service-config.yaml
+```
+
+If `service-config.yaml.rpmnew` exists (upgrade or recovery), copy it over first:
 
 ```bash
 sudo cp /etc/flightctl/service-config.yaml.rpmnew /etc/flightctl/service-config.yaml
 sudo sed -i 's/^  baseDomain:.*/  baseDomain: rhem.hex.blasco.id.au/' /etc/flightctl/service-config.yaml
 ```
 
-Confirm OIDC/PAM auth is enabled (present in `.rpmnew`):
+Confirm OIDC/PAM auth is enabled (present in the package default):
 
 ```yaml
 global:
@@ -86,7 +95,10 @@ Web UI (after auth): `https://rhem.hex.blasco.id.au/`
 Symptoms: `flightctl-gateway.service` stuck in `activating`, nothing listening on 443/7443, journal mentions `global.auth.type: Required value` or template render errors.
 
 ```bash
-sudo cp /etc/flightctl/service-config.yaml.rpmnew /etc/flightctl/service-config.yaml
+# Use .rpmnew when present; otherwise re-check the live file from a fresh install
+if test -f /etc/flightctl/service-config.yaml.rpmnew; then
+  sudo cp /etc/flightctl/service-config.yaml.rpmnew /etc/flightctl/service-config.yaml
+fi
 sudo sed -i 's/^  baseDomain:.*/  baseDomain: rhem.hex.blasco.id.au/' /etc/flightctl/service-config.yaml
 sudo systemctl restart flightctl.target
 ```

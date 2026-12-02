@@ -88,33 +88,53 @@
       ansible.builtin.dnf:
         name: "{{ rhem_package_services }}"
         state: present
+      register: rhem_flightctl_services_install
       tags: [install]
 
-    - name: Check package default service-config seed exists
+    - name: Check flightctl service-config paths from package install
       ansible.builtin.stat:
-        path: "{{ rhem_service_config_package_seed }}"
-      register: rhem_service_config_seed_stat
-      tags: [prepare, install]
+        path: "{{ item }}"
+      loop:
+        - "{{ rhem_service_config_package_seed }}"
+        - "{{ rhem_service_config_path }}"
+      register: rhem_service_config_path_stats
+      tags: [install]
 
-    - name: Require package service-config seed file
+    - name: Require flightctl service-config from package
       ansible.builtin.assert:
         that:
-          - rhem_service_config_seed_stat.stat.exists
+          - >-
+            rhem_service_config_path_stats.results
+            | selectattr('stat.exists')
+            | list
+            | length > 0
         fail_msg: >-
-          {{ rhem_service_config_package_seed }} not found. Install {{ rhem_package_services }} before configuring services.
-      tags: [prepare, install]
+          Neither {{ rhem_service_config_package_seed }} nor {{ rhem_service_config_path }} found.
+          Install {{ rhem_package_services }} before configuring services.
+      tags: [install]
+
+    - name: Select effective service-config seed path
+      ansible.builtin.set_fact:
+        rhem_service_config_effective_seed: >-
+          {{
+            rhem_service_config_package_seed
+            if (rhem_service_config_path_stats.results[0].stat.exists | default(false))
+            else rhem_service_config_path
+          }}
+      tags: [install]
 
     - name: Deploy flightctl service configuration from package defaults (before first service start)
       ansible.builtin.copy:
-        src: "{{ rhem_service_config_package_seed }}"
+        src: "{{ rhem_service_config_effective_seed }}"
         dest: "{{ rhem_service_config_path }}"
         remote_src: true
         owner: "{{ rhem_service_config_owner }}"
         group: "{{ rhem_service_config_group }}"
         mode: "{{ rhem_service_config_mode }}"
         backup: true
+      when: rhem_service_config_effective_seed != rhem_service_config_path
       notify: Restart flightctl target after service config change
-      tags: [prepare, install]
+      tags: [install]
 
     - name: Set base domain in flightctl service configuration
       ansible.builtin.replace:
@@ -122,7 +142,7 @@
         regexp: '^  baseDomain:\s*.*$'
         replace: '  baseDomain: {{ rhem_base_domain }}'
       notify: Restart flightctl target after service config change
-      tags: [prepare, install]
+      tags: [install]
 
     - name: Render flightctl quadlets from service configuration
       ansible.builtin.command:
@@ -131,7 +151,7 @@
       changed_when: rhem_render_quadlets.rc == 0
       when: rhem_render_quadlets_on_config | bool
       notify: Restart flightctl target after service config change
-      tags: [prepare, install]
+      tags: [install]
 
     - name: Apply service configuration handlers before starting stack
       ansible.builtin.meta: flush_handlers
@@ -215,8 +235,12 @@
       tags: [pam]
 
     - name: Hash PAM admin password on RHEL host (sha-512 crypt)
-      ansible.builtin.shell:
-        cmd: openssl passwd -6
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - passwd
+          - -6
+          - -stdin
         stdin: "{{ rhem_pam_password }}"
       register: rhem_pam_password_hash
       changed_when: false

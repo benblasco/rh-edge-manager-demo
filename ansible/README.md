@@ -124,17 +124,17 @@ If vault is not encrypted, omit `--ask-vault-pass`.
 Tasks run in this order (aligned with the manual README):
 
 1. **`prepare`** — RHEL check, Podman, FQDN hostname, firewalld, `/etc/flightctl` directory
-2. **`install`** — RHSM repo, registry login, `flightctl-services` RPM, **then** seed `service-config.yaml` from `.rpmnew` and set `baseDomain`, flush handlers, start `flightctl.target`, wait for gateway
+2. **`install`** — RHSM repo, registry login, `flightctl-services` RPM, **then** ensure `service-config.yaml` uses package defaults (from `.rpmnew` when present, else the live file on first install), set `baseDomain`, flush handlers, start `flightctl.target`, wait for gateway
 3. **`pam`** — PAM admin group/user in `flightctl-pam-issuer`
 4. **`cli`** — `flightctl-cli`, optional CA trust, `flightctl login`
 5. **`verify`** — Ports, gateway, DNS from controller, summary
 
-Service configuration tasks are tagged **`prepare` and `install`** but execute only **after** the RPM is installed (they need `service-config.yaml.rpmnew` on the host).
+Service configuration tasks are tagged **`install` only** and run **after** the RPM is installed (they need `/etc/flightctl/service-config.yaml` and/or `service-config.yaml.rpmnew` on the host).
 
 | Tag | Main steps |
 |-----|------------|
-| `prepare` | Hostname, firewalld, prereq checks (config steps run after RPM if you also use `install`) |
-| `install` | Repo, registry, RPM, service config from `.rpmnew`, `flightctl.target` |
+| `prepare` | Hostname, firewalld, `/etc/flightctl` directory |
+| `install` | Repo, registry, RPM, service config (`.rpmnew` or fresh `service-config.yaml`), `flightctl.target` |
 | `pam` | Container admin group/user |
 | `cli` | CLI package and login |
 | `verify` | Post-install checks |
@@ -389,7 +389,7 @@ dig +short "$(hostname -f)"
 
 ## Notes
 
-- `service-config.yaml` is seeded from `/etc/flightctl/service-config.yaml.rpmnew` (full RPM defaults); only `global.baseDomain` is patched. Do not replace the file with a minimal YAML snippet.
+- On a **first** `flightctl-services` install, RPM places full defaults at `/etc/flightctl/service-config.yaml` (no `.rpmnew`). On upgrade, defaults may appear as `service-config.yaml.rpmnew`; the playbook copies from `.rpmnew` when it exists. Only `global.baseDomain` is patched. Do not replace the file with a minimal YAML snippet.
 - `rhem_render_quadlets_on_config` defaults to `false`. `flightctl-standalone render quadlets` expects a source tree and fails on an RPM-only host.
 - PAM password hashing runs on the **RHEM host** via `openssl passwd -6` (same as the manual install README); no extra Python packages on the Ansible controller.
 - Changing `service-config.yaml` notifies a handler that restarts `flightctl.target`.
