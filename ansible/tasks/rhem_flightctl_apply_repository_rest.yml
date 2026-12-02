@@ -1,0 +1,67 @@
+---
+# Apply a Repository manifest with POST/PUT on /api/v1/repositories (raw JSON).
+#
+# flightctl.core 1.7.0 + flightctl-client 1.4.x return OCI Repository results whose
+# spec.ociAuth.password is pydantic SecretStr; Ansible cannot serialize that on
+# exit_json from flightctl_resource / flightctl_resource_info. Same REST pattern as
+# rhem_flightctl_apply_fleet_rest.yml (collection client-side limits).
+#
+# Required vars from caller (render step in rhem_flightctl_render_and_apply.yml):
+#   rhem_flightctl_apply_definition — parsed manifest dict
+# Optional:
+#   rhem_flightctl_apply_name — metadata.name override
+
+- name: Assert rendered resource is a Repository
+  ansible.builtin.assert:
+    that:
+      - rhem_flightctl_apply_definition.kind == 'Repository'
+    fail_msg: rhem_flightctl_apply_repository_rest.yml expects kind Repository.
+
+- name: Obtain OIDC bearer for control-plane API
+  ansible.builtin.include_tasks: rhem_flightctl_bearer_oidc_password.yml
+
+- name: Set repository API resource name
+  ansible.builtin.set_fact:
+    rhem_flightctl_repository_api_name: "{{ rhem_flightctl_apply_name | default(rhem_flightctl_apply_definition.metadata.name) }}"
+
+- name: Query repository on gateway (REST)
+  ansible.builtin.uri:
+    url: >-
+      {{ rhem_flightctl_connection.flightctl_host | regex_replace('/$', '') }}/api/v1/repositories/{{ rhem_flightctl_repository_api_name }}
+    method: GET
+    headers:
+      Authorization: "Bearer {{ rhem_flightctl_bearer_token }}"
+    validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+    status_code: [200, 404]
+  register: rhem_flightctl_repository_get
+  changed_when: false
+  no_log: true
+
+- name: Create repository on gateway (REST)
+  ansible.builtin.uri:
+    url: "{{ rhem_flightctl_connection.flightctl_host | regex_replace('/$', '') }}/api/v1/repositories"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ rhem_flightctl_bearer_token }}"
+    body_format: json
+    body: "{{ rhem_flightctl_apply_definition }}"
+    validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+    status_code: [201]
+  register: rhem_flightctl_repository_post
+  when: rhem_flightctl_repository_get.status == 404
+  no_log: true
+
+- name: Update repository on gateway (REST)
+  ansible.builtin.uri:
+    url: >-
+      {{ rhem_flightctl_connection.flightctl_host | regex_replace('/$', '') }}/api/v1/repositories/{{ rhem_flightctl_repository_api_name }}
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ rhem_flightctl_bearer_token }}"
+    body_format: json
+    body: "{{ rhem_flightctl_apply_definition }}"
+    validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+    status_code: [200]
+  register: rhem_flightctl_repository_put
+  when: rhem_flightctl_repository_get.status == 200
+  no_log: true

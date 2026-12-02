@@ -54,6 +54,9 @@ rhem_imagebuild_wait_retries: 180
 rhem_imagebuild_wait_delay: 10
 
 rhem_imagepromotion_name: testbuild1-promotion
+rhem_imagepromotion_target_type: NewCatalogItem
+# Match imageBuildRef to the ImageBuild name (e.g. testbuild1-v3 after flightctl new-version); pair with rhem_imageexport_name.
+rhem_imagepromotion_image_build_ref: "{{ rhem_imagebuild_name }}"
 rhem_imagepromotion_wait_complete: true
 rhem_imagepromotion_wait_retries: 60
 rhem_imagepromotion_wait_delay: 10

@@ -1,18 +1,48 @@
 ---
-# Wait until an ImagePromotion reports Completed.
+# Wait until an ImagePromotion Ready condition is Completed or Failed (Image Builder REST).
 # Required: rhem_imagepromotion_name
+# Play pre_tasks should already set rhem_flightctl_bearer_token via rhem_flightctl_bearer_from_refresh.yml.
 
 - name: Wait for ImagePromotion to finish
-  flightctl.core.flightctl_resource_info:
-    kind: ImagePromotion
-    name: "{{ rhem_imagepromotion_name }}"
-  register: rhem_flightctl_imagepromotion_wait
+  ansible.builtin.uri:
+    url: >-
+      {{ rhem_flightctl_image_builder_host | regex_replace('/$', '') }}/api/v1/imagepromotions/{{ rhem_imagepromotion_name }}
+    method: GET
+    headers:
+      Authorization: "Bearer {{ rhem_flightctl_bearer_token }}"
+    validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+    return_content: true
+    status_code: [200]
+  register: rhem_flightctl_imagepromotion_wait_raw
   until: >-
-    rhem_flightctl_imagepromotion_wait.result.data | default([]) | length > 0
+    rhem_flightctl_imagepromotion_wait_raw.json.status is defined
+    and rhem_flightctl_imagepromotion_wait_raw.json.status.conditions is defined
     and (
-      rhem_flightctl_imagepromotion_wait.result.data[0].status.phase | default('') == 'Completed'
-      or rhem_flightctl_imagepromotion_wait.result.data[0].status.reason | default('') == 'Completed'
+      rhem_flightctl_imagepromotion_wait_raw.json.status.conditions
+      | selectattr('type', 'equalto', 'Ready')
+      | list | length > 0
     )
+    and (
+      rhem_flightctl_imagepromotion_wait_raw.json.status.conditions
+      | selectattr('type', 'equalto', 'Ready')
+      | list | first
+    ).reason in ['Completed', 'Failed']
   retries: "{{ rhem_imagepromotion_wait_retries }}"
   delay: "{{ rhem_imagepromotion_wait_delay }}"
   changed_when: false
+  no_log: true
+
+- name: Assert ImagePromotion completed successfully
+  ansible.builtin.assert:
+    that:
+      - >-
+        (
+          rhem_flightctl_imagepromotion_wait_raw.json.status.conditions
+          | selectattr('type', 'equalto', 'Ready')
+          | list | first
+        ).reason == 'Completed'
+    fail_msg: >-
+      ImagePromotion {{ rhem_imagepromotion_name }} did not complete:
+      {{ rhem_flightctl_imagepromotion_wait_raw.json.status | default('unknown') }}.
+      Ready reason WaitingForArtifacts usually means a completed ImageExport is missing for
+      spec.source.imageBuildRef (see README.image-builds-basic.md and ordering: build → export → promotion).

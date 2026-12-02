@@ -164,6 +164,16 @@
             - always
       tags: [always]
 
+    - name: Obtain bearer token for control-plane REST (Repository apply and verify)
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../tasks/rhem_flightctl_bearer_oidc_password.yml"
+        apply:
+          tags:
+            - always
+            - repositories
+            - verify
+      tags: [always, repositories, verify]
+
     - name: Assert promotion is not enabled without build completion wait
       ansible.builtin.assert:
         that:
@@ -332,9 +342,15 @@
       tags: [promotion]
 
     - name: List OCI Repository resources
-      flightctl.core.flightctl_resource_info:
-        kind: Repository
+      ansible.builtin.uri:
+        url: "{{ rhem_flightctl_connection.flightctl_host | regex_replace('/$', '') }}/api/v1/repositories"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ rhem_flightctl_bearer_token }}"
+        validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+        return_content: true
       register: rhem_flightctl_repositories
+      changed_when: false
       tags: [verify]
 
     - name: Get ImageBuild resource
@@ -355,11 +371,18 @@
       tags: [verify]
 
     - name: Get ImagePromotion when catalog promotion enabled
-      flightctl.core.flightctl_resource_info:
-        kind: ImagePromotion
-        name: "{{ rhem_imagepromotion_name }}"
+      ansible.builtin.uri:
+        url: >-
+          {{ rhem_flightctl_image_builder_host | regex_replace('/$', '') }}/api/v1/imagepromotions/{{ rhem_imagepromotion_name }}
+        method: GET
+        headers:
+          Authorization: "Bearer {{ rhem_flightctl_bearer_token }}"
+        validate_certs: "{{ rhem_flightctl_connection.flightctl_validate_certs }}"
+        return_content: true
+        status_code: [200, 404]
       register: rhem_flightctl_imagepromotion
       failed_when: false
+      changed_when: false
       when: rhem_imagebuild_promotion_enabled | bool
       tags: [verify]
 
@@ -378,5 +401,5 @@
           - "ImageBuild: {{ rhem_imagebuild_name }} → {{ rhem_built_registry_host }}/{{ rhem_imagebuild_dest_image }}:{{ rhem_imagebuild_dest_tag }}"
           - "ImageExport QCOW2: {{ rhem_imageexport_name if rhem_imageexport_enabled | bool else 'disabled' }}"
           - "Catalog promotion: {{ 'enabled (' ~ rhem_imagepromotion_name ~ ')' if rhem_imagebuild_promotion_enabled | bool else 'disabled' }}"
-          - "Repositories in API: {{ rhem_flightctl_repositories.result.data | default([]) | map(attribute='metadata') | map(attribute='name') | list }}"
+          - "Repositories in API: {{ rhem_flightctl_repositories.json['items'] | default([]) | map(attribute='metadata') | map(attribute='name') | list }}"
       tags: [verify]

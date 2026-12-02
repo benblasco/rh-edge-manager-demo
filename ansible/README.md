@@ -18,19 +18,22 @@ Automates the connected install described in [../README.rhem-install-rpm.md](../
 | `inventory/group_vars/rhem_servers/rhem.yml` | Non-secret variables |
 | `inventory/group_vars/rhem_servers/vault.yml` | Secrets (not in git; see `vault.yml.example`) |
 | `playbooks/rhem-install-rpm.yml` | Connected RPM install |
-| `playbooks/rhem-image-builds.yml` | Worker on host; OCI repos, ImageBuild, ImagePromotion via `flightctl.core` on localhost |
+| `playbooks/rhem-image-builds.yml` | Worker on host; OCI repos, ImageBuild/Export via `flightctl.core`; ImagePromotion via Image Builder REST on localhost |
+| `playbooks/rhem-imageexport-delete.yml` | Delete an `ImageExport` via Image Builder API (lab cleanup) |
 | `playbooks/rhem-image-builds-advanced.yml` | Advanced bootc image on host; `CatalogItem` via API on localhost |
 | `playbooks/rhem-catalog-grafana-demo.yml` | Grafana quadlet `CatalogItem` → `default` catalog ([README.catalog-quadlet.md](../README.catalog-quadlet.md)) |
 | `playbooks/rhem-catalog-excalidraw-demo.yml` | Excalidraw quadlet `CatalogItem` → `default` catalog ([README.catalog-quadlet.md](../README.catalog-quadlet.md)) |
 | `playbooks/rhem-fleet-grafana-demo.yml` | Grafana quadlet `Fleet` (inline app; catalog item demo-only — [EDM-7035](https://redhat.atlassian.net/browse/EDM-7035)) |
 | `playbooks/rhem-fleet-advanced.yml` | Advanced OS `Fleet` (`advancedbuild1` + Git MOTD; no applications — [README.fleets-advanced.md](../README.fleets-advanced.md)) |
-| `tasks/rhem_flightctl_render_and_apply.yml` | Shared: Jinja → `flightctl_resource` / `flightctl_image_builder` (no `flightctl apply`) |
+| `tasks/rhem_flightctl_render_and_apply.yml` | Shared: Jinja → `flightctl_resource` / `flightctl_image_builder` (no `flightctl apply`); `Repository` via REST |
+| `tasks/rhem_flightctl_apply_repository_rest.yml` | OCI/Git `Repository`: POST/PUT `/api/v1/repositories` (workaround `flightctl_resource` `SecretStr` on `ociAuth`) |
+| `tasks/rhem_flightctl_apply_imagepromotion_ib.yml` | `ImagePromotion`: GET/POST `/_/imagebuilder/api/v1/imagepromotions` (create-only; not in `flightctl_image_builder*`) |
 | `tasks/rhem_flightctl_apply_fleet_rest.yml` | Fleet-only: REST apply (workaround `flightctl.core` Fleet pydantic validation) |
 | `tasks/rhem_flightctl_bearer_oidc_password.yml` | Control-plane OIDC password bearer |
 | `tasks/rhem_flightctl_verify_fleet_rest.yml` | Grafana fleet verify over REST |
 | `tasks/rhem_flightctl_verify_fleet_advanced_rest.yml` | Advanced fleet verify over REST (OS only, empty applications) |
 | `tasks/rhem_flightctl_wait_imagebuild.yml` | Poll `flightctl_image_builder_info` until build completes |
-| `tasks/rhem_flightctl_wait_imagepromotion.yml` | Poll `flightctl_resource_info` for `ImagePromotion` |
+| `tasks/rhem_flightctl_wait_imagepromotion.yml` | Poll Image Builder REST for `ImagePromotion` Ready conditions |
 | `tasks/rhem_flightctl_wait_imageexport.yml` | Poll `flightctl_image_builder_info` for `ImageExport` (QCOW2) |
 | `tasks/rhem_flightctl_bearer_from_refresh.yml` | OIDC refresh → bearer for Image Builder API modules |
 | `templates/imagebuilds/*.j2` | API manifests for Repository, ImageBuild, ImageExport, ImagePromotion (rendered on controller) |
@@ -162,11 +165,11 @@ ansible-playbook playbooks/rhem-image-builds.yml --ask-vault-pass
 ### Play order and tags (`rhem-image-builds.yml`)
 
 1. **`worker`** — Quadlet subscription drop-in, `imagebuilderWorker` keys in `service-config.yaml`, worker running ([product doc](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-con_configuring_imagebuilder_worker_subscription_rhel))
-2. **`repositories`** (localhost) — `flightctl_resource` for OCI `Repository` manifests from `templates/imagebuilds/` ([OCI repository](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-configuring_an_oci_repository))
-3. **`imagebuild`** (localhost) — `flightctl_image_builder` for `ImageBuild`; optional wait via `flightctl_image_builder_info`
+2. **`repositories`** (localhost) — OIDC password bearer + REST apply for `Repository` manifests from `templates/imagebuilds/` ([OCI repository](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-configuring_an_oci_repository)); see [OCI Repository and `flightctl.core`](#oci-repository-and-flightctlcore) below
+3. **`imagebuild`** (localhost) — `flightctl_image_builder_info` then create-only `flightctl_image_builder` for `ImageBuild` (skips create when the build already exists; the collection module does not treat `state=present` as upsert); optional wait via `flightctl_image_builder_info`
 4. **`imageexport`** (localhost) — `flightctl_image_builder` `ImageExport` QCOW2 when `rhem_imageexport_enabled: true`; runs **before** promotion when catalog includes disk formats
-5. **`promotion`** (localhost) — `flightctl_resource` for `ImagePromotion` when `rhem_imagebuild_promotion_enabled: true` ([publish from CLI](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-proc_image_build_catalog_cli)); default lab adds `exportFormats: [qcow2]` when export is enabled (not `container` on gateway 1.4.1)
-6. **`verify`** — Worker and registry on host; API `flightctl_resource_info` / `flightctl_image_builder_info` on localhost
+5. **`promotion`** (localhost) — Image Builder REST (`/_/imagebuilder/api/v1/imagepromotions`) for `ImagePromotion` when `rhem_imagebuild_promotion_enabled: true` ([publish from CLI](https://docs.redhat.com/en/documentation/red_hat_edge_manager/1.4/configure-proc_image_build_catalog_cli)); default lab adds `exportFormats: [qcow2]` when export is enabled (not `container` on gateway 1.4.1). **Order:** ImageBuild (matching `rhem_imagepromotion_image_build_ref`) → ImageExport (`rhem_imageexport_name`, typically `{{ rhem_imagebuild_name }}-qcow2`) → promotion.
+6. **`verify`** — Worker and registry on host; REST list for `Repository`; `flightctl_image_builder_info` for ImageBuild/Export; Image Builder REST GET for `ImagePromotion`; `flightctl_resource_info` for catalog items on localhost
 
 | Tag | Main steps |
 |-----|------------|
@@ -193,6 +196,12 @@ ansible-playbook playbooks/rhem-image-builds.yml --tags imageexport,verify --ask
 
 Disable catalog QCOW2 artifact but keep file export: set `rhem_imagebuild_promotion_export_qcow2: false` in `rhem_imagebuilds.yml`. Disable export entirely: `rhem_imageexport_enabled: false`.
 
+**Re-promote a new build version** (`flightctl new-version imagebuild/...`): set `rhem_imagebuild_name`, `rhem_imageexport_name` (suffix `-qcow2`), and `rhem_imagepromotion_image_build_ref` to the new build name; use `rhem_imagepromotion_target_type: ExistingCatalogItem` when the catalog item already exists; bump `rhem_catalog_item_version`. Create-only apply skips POST if `rhem_imagepromotion_name` already exists — use a new promotion name or delete the old promotion in the lab.
+
+### ImagePromotion and `flightctl.core`
+
+`flightctl.core.flightctl_resource` does not support `kind: ImagePromotion` (`Invalid Kind ImagePromotion` in collection constants). `flightctl_image_builder` / `flightctl_image_builder_info` cover **ImageBuild** and **ImageExport** only. This repo applies and polls promotions with REST against `rhem_flightctl_image_builder_host` and the same vault **OIDC refresh token** as other Image Builder calls.
+
 RHEL verification after image-build playbook:
 
 ```bash
@@ -208,6 +217,20 @@ flightctl logs imagebuild/testbuild1 -f
 ```
 
 New control-plane playbooks should follow the same pattern: Jinja under `templates/`, `include_tasks: ../tasks/rhem_flightctl_render_and_apply.yml`, `module_defaults` from `rhem_flightctl_connection.yml`, and **no** `command: flightctl apply`.
+
+### OCI Repository and `flightctl.core`
+
+With `flightctl-client` 1.4.x (see `requirements-controller.txt`), OCI `Repository` models store `spec.ociAuth.password` as pydantic `SecretStr`. After a successful create or update, `flightctl.core.flightctl_resource` and `flightctl_resource_info` call the client’s `to_dict()` and pass nested `SecretStr` values to Ansible’s `exit_json`, which fails with:
+
+`Module failed: Value of unknown type: <class 'pydantic.types.SecretStr'>`
+
+This is **not** a vault or gateway misconfiguration. The API call may succeed before Ansible reports failure.
+
+**Workaround in this repo:** `rhem_flightctl_render_and_apply.yml` routes `kind: Repository` through `rhem_flightctl_apply_repository_rest.yml` (POST/PUT `/api/v1/repositories`, same OIDC bearer as fleet REST). The image-builds `verify` tag lists repositories with REST instead of `flightctl_resource_info`.
+
+**Upstream:** The `flightctl.core` collection should JSON-sanitize SDK results before `exit_json` (for example `model_dump(mode='json')` or unwrap `SecretStr`). Consider filing against the Flight Control Ansible collection with repro: `Repository` + `ociAuth` + `flightctl-client>=1.4`.
+
+**Troubleshooting:** If an older checkout still calls `flightctl_resource` for OCI repos and you see the `SecretStr` error on task **Ensure Flight Control resource is present**, update to a tree that includes the REST repository apply, or apply manifests with `flightctl apply` on the gateway and skip `--tags repositories`.
 
 ## Software Catalog: Grafana quadlet
 

@@ -323,6 +323,18 @@ flightctl get catalogitems --catalog default
 
 On this lab gateway (1.4.1), `flightctl apply` rejects `exportFormats: [container]` even though the product docs show it—omit `container` or list only disk formats after matching `ImageExport` resources exist (`qcow2`, `iso`, `vmdk`).
 
+## Ansible troubleshooting
+
+When automating with `ansible/playbooks/rhem-image-builds.yml` and vars in `ansible/inventory/group_vars/rhem_servers/rhem_imagebuilds.yml`:
+
+| Symptom | Likely cause | What to do |
+|--------|----------------|------------|
+| `Invalid Kind ImagePromotion` on apply | Old playbook using `flightctl_resource` | Use a tree with `rhem_flightctl_apply_imagepromotion_ib.yml` (Image Builder REST). |
+| Promotion `Ready` = `WaitingForArtifacts` | No completed export for `spec.source.imageBuildRef` | Finish `ImageExport` for the same build name; set `rhem_imagepromotion_image_build_ref` and `rhem_imageexport_name` together after `flightctl new-version`. |
+| Catalog item already exists | First promotion used `NewCatalogItem` | Set `rhem_imagepromotion_target_type: ExistingCatalogItem` and bump `rhem_catalog_item_version` (see `ansible/files/imagepromotion-testbuild1-v2.yaml`). |
+| Registry `latest` missing after tag cleanup | Stale referrers index on Distribution `registry:2` | Delete the tag by **content digest**, not tag name; if the build still points at a bad tag, run `flightctl new-version imagebuild/<name>`. |
+| Apply promotion skipped (no change) | Create-only REST when name exists | Use a new `rhem_imagepromotion_name` or delete the promotion before re-testing. |
+
 ## Verification
 
 ```bash

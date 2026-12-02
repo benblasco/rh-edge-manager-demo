@@ -4,7 +4,7 @@ metadata:
   name: {{ rhem_imagepromotion_name }}
 spec:
   source:
-    imageBuildRef: {{ rhem_imagebuild_name }}
+    imageBuildRef: {{ rhem_imagepromotion_image_build_ref }}
 {% if rhem_imagebuild_export_formats | length > 0 %}
     exportFormats:
 {% for fmt in rhem_imagebuild_export_formats %}
@@ -12,8 +12,10 @@ spec:
 {% endfor %}
 {% endif %}
   target:
-    type: NewCatalogItem
+    type: {{ rhem_imagepromotion_target_type }}
     catalogName: {{ rhem_catalog_name }}
     catalogItemName: {{ rhem_catalog_item_name }}
+{% if rhem_imagepromotion_target_type != 'ExistingCatalogItem' %}
     displayName: {{ rhem_catalog_display_name }}
+{% endif %}
     version: "{{ rhem_catalog_item_version }}"

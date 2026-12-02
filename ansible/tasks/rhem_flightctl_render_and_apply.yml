@@ -9,19 +9,32 @@
 #   rhem_flightctl_apply_catalog_name — CatalogItem catalog override
 #   rhem_flightctl_apply_secret — when true, no_log on render (Repository credentials)
 #
-# Caller play must set flightctl.core module_defaults (see rhem-catalog-grafana-demo.yml).
+# kind Repository uses rhem_flightctl_apply_repository_rest.yml (SecretStr / flightctl_resource).
+# kind ImagePromotion uses rhem_flightctl_apply_imagepromotion_ib.yml (not in flightctl_resource / flightctl_image_builder).
+# Caller play must set flightctl.core module_defaults for other kinds (see rhem-catalog-grafana-demo.yml).
 
 - name: Render Flight Control manifest from template
   ansible.builtin.set_fact:
     rhem_flightctl_apply_definition: "{{ lookup('template', rhem_flightctl_apply_template) | from_yaml }}"
   no_log: "{{ rhem_flightctl_apply_secret | default(false) | bool }}"
 
+- name: Query ImageBuild before create
+  flightctl.core.flightctl_image_builder_info:
+    kind: ImageBuild
+    name: "{{ rhem_flightctl_apply_name | default(rhem_flightctl_apply_definition.metadata.name) }}"
+  register: rhem_flightctl_imagebuild_lookup
+  changed_when: false
+  when: rhem_flightctl_apply_definition.kind == 'ImageBuild'
+  no_log: true
+
 - name: Ensure ImageBuild is present via image builder API
   flightctl.core.flightctl_image_builder:
     kind: ImageBuild
     state: present
     resource_definition: "{{ rhem_flightctl_apply_definition }}"
-  when: rhem_flightctl_apply_definition.kind == 'ImageBuild'
+  when:
+    - rhem_flightctl_apply_definition.kind == 'ImageBuild'
+    - rhem_flightctl_imagebuild_lookup.result.data | default([]) | length == 0
   no_log: true
 
 - name: Query ImageExport before create
@@ -43,6 +56,14 @@
     - rhem_flightctl_imageexport_lookup.result.data | default([]) | length == 0
   no_log: true
 
+- name: Ensure Repository is present via gateway REST
+  ansible.builtin.include_tasks: rhem_flightctl_apply_repository_rest.yml
+  when: rhem_flightctl_apply_definition.kind == 'Repository'
+
+- name: Ensure ImagePromotion is present via Image Builder REST
+  ansible.builtin.include_tasks: rhem_flightctl_apply_imagepromotion_ib.yml
+  when: rhem_flightctl_apply_definition.kind == 'ImagePromotion'
+
 - name: Ensure Flight Control resource is present
   flightctl.core.flightctl_resource:
     kind: "{{ rhem_flightctl_apply_definition.kind }}"
@@ -52,5 +73,5 @@
          | default(rhem_flightctl_apply_definition.metadata.catalog | default(omit)) }}
     state: present
     resource_definition: "{{ rhem_flightctl_apply_definition }}"
-  when: rhem_flightctl_apply_definition.kind not in ['ImageBuild', 'ImageExport']
+  when: rhem_flightctl_apply_definition.kind not in ['ImageBuild', 'ImageExport', 'Repository', 'ImagePromotion']
   no_log: true
