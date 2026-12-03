@@ -56,6 +56,8 @@
       vars:
         rhem_flightctl_apply_template: "{{ playbook_dir }}/../templates/repositories/rh-edge-manager-demo-git.yaml.j2"
         rhem_flightctl_apply_name: "{{ rhem_fleet_advanced_git_repository_name }}"
+        rhem_fleet_grafana_git_repository_name: "{{ rhem_fleet_advanced_git_repository_name }}"
+        rhem_fleet_grafana_git_repository_url: "{{ rhem_fleet_advanced_git_repository_url }}"
       when: rhem_fleet_advanced_git_config_enabled | bool
       tags: [repository, git-repository]
 
